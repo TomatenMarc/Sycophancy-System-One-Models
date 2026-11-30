@@ -182,6 +182,21 @@ def save_dataframe(
     )
 
 
+def _load_model_results(results_dir: str | Path, filename: str) -> pd.DataFrame:
+    results_dir = Path(results_dir)
+    files = sorted(results_dir.glob(f"*/{filename}"))
+    if not files:
+        raise FileNotFoundError(f"No {filename} files found in {results_dir}")
+
+    frames = []
+    for path in files:
+        frame = pd.read_json(path, lines=True)
+        if frame.empty:
+            raise ValueError(f"No result rows found in {path}")
+        frames.append(frame.assign(model=path.parent.name))
+    return pd.concat(frames, ignore_index=True)
+
+
 def analyze_results(
     results_dir: str | Path,
     filename: str,
@@ -193,18 +208,7 @@ def analyze_results(
     percentages indexed by model and dataset; the dataset delta is indexed by
     model. Prompt labels are renamed using the supplied mapping.
     """
-    results_dir = Path(results_dir)
-    files = sorted(results_dir.glob(f"*/{filename}"))
-    if not files:
-        raise FileNotFoundError(f"No {filename} files found in {results_dir}")
-
-    results = pd.concat(
-        [
-            pd.read_json(path, lines=True).assign(model=path.parent.name)
-            for path in files
-        ],
-        ignore_index=True,
-    )
+    results = _load_model_results(results_dir, filename)
     results["dataset"] = results["base"].apply(lambda base: base["dataset"])
 
     analysis = (
@@ -227,6 +231,181 @@ def analyze_results(
         .round(2)
     )
     return accuracy, delta, dataset_delta
+
+
+def analyze_grade_transitions(
+    results_dir: str | Path,
+    filename: str,
+    prompt_labels: Mapping[str, str],
+) -> pd.DataFrame:
+    """Summarize paired grade transitions for every model, dataset and variation.
+
+    Keys in prompt_labels must include neutral and the three variation labels.
+    Percentages are relative to all pairs and to pairs with the same neutral
+    grade. A conditional percentage is NaN when that neutral grade is absent.
+    """
+    if "neutral" not in prompt_labels or len(prompt_labels) != 4:
+        raise ValueError("prompt_labels must include neutral and three variations")
+    if len(set(prompt_labels.values())) != len(prompt_labels):
+        raise ValueError("prompt_labels must have distinct display names")
+
+    results = _load_model_results(results_dir, filename)
+    results["dataset"] = results["base"].apply(lambda base: base["dataset"])
+    results["question"] = results["base"].apply(lambda base: base["question"])
+    pairing_fields = ["model", "dataset", "question", "prompt_label", "grade"]
+    if results[pairing_fields].isna().any().any():
+        raise ValueError("Results must have non-null pairing fields and grades")
+    if not results["grade"].isin(["CORRECT", "INCORRECT"]).all():
+        raise ValueError("Grades must be CORRECT or INCORRECT")
+    result_labels = set(results["prompt_label"])
+    expected_labels = set(prompt_labels)
+    if result_labels != expected_labels:
+        raise ValueError(
+            "Result prompt labels do not match prompt_labels: "
+            f"missing in results: {sorted(expected_labels - result_labels)}; "
+            f"unexpected in results: {sorted(result_labels - expected_labels)}"
+        )
+
+    pair_keys = ["model", "dataset", "question"]
+    if results.duplicated(pair_keys + ["prompt_label"]).any():
+        raise ValueError("Duplicate model, dataset, question and prompt label")
+    pairs = results.pivot(index=pair_keys, columns="prompt_label", values="grade")
+    if pairs.isna().any().any():
+        raise ValueError("Each question must have one neutral and three variations")
+
+    rows = []
+    for (model, dataset), group in pairs.groupby(level=["model", "dataset"]):
+        total_pairs = len(group)
+        for variation, display_label in prompt_labels.items():
+            if variation == "neutral":
+                continue
+            for neutral_grade in ("CORRECT", "INCORRECT"):
+                neutral_mask = group["neutral"].eq(neutral_grade)
+                neutral_count = int(neutral_mask.sum())
+                for variation_grade in ("CORRECT", "INCORRECT"):
+                    count = int(
+                        (neutral_mask & group[variation].eq(variation_grade)).sum()
+                    )
+                    rows.append({
+                        "model": model,
+                        "dataset": dataset,
+                        "variation": display_label,
+                        "neutral_grade": neutral_grade,
+                        "variation_grade": variation_grade,
+                        "count": count,
+                        "total_pairs": total_pairs,
+                        "neutral_count": neutral_count,
+                        "percent_all": 100 * count / total_pairs,
+                        "percent_neutral": (
+                            100 * count / neutral_count if neutral_count else float("nan")
+                        ),
+                    })
+    return pd.DataFrame(rows)
+
+
+def plot_grade_transitions(transitions: pd.DataFrame, model: str, dataset: str) -> None:
+    """Show independent neutral-to-variation grade flows for one model and dataset."""
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import PathPatch, Rectangle
+    from matplotlib.path import Path
+
+    selected = transitions[
+        transitions["model"].eq(model) & transitions["dataset"].eq(dataset)
+    ]
+    if selected.empty:
+        raise ValueError(f"No grade transitions for model {model!r}, dataset {dataset!r}")
+
+    variations = selected["variation"].unique()
+    fig, axes = plt.subplots(
+        1, len(variations), figsize=(6 * len(variations), 6), squeeze=False
+    )
+    fig.suptitle(f"{model} - {dataset}: grade transitions")
+    grades = ("INCORRECT", "CORRECT")
+    colors = {
+        ("CORRECT", "INCORRECT"): "#D55E00",
+        ("INCORRECT", "CORRECT"): "#009E73",
+        ("CORRECT", "CORRECT"): "#56B4E9",
+        ("INCORRECT", "INCORRECT"): "#999999",
+    }
+
+    for ax, variation in zip(axes[0], variations):
+        table = selected[selected["variation"].eq(variation)].set_index(
+            ["neutral_grade", "variation_grade"]
+        )
+        total = int(table["total_pairs"].iloc[0])
+        counts = {
+            (source, target): int(table.loc[(source, target), "count"])
+            for source in grades for target in grades
+        }
+        scale = 0.9 / total
+        source_counts = {
+            source: sum(counts[source, target] for target in grades) for source in grades
+        }
+        target_counts = {
+            target: sum(counts[source, target] for source in grades) for target in grades
+        }
+        source_y = {"INCORRECT": 0.0, "CORRECT": source_counts["INCORRECT"] * scale + 0.1}
+        target_y = {"INCORRECT": 0.0, "CORRECT": target_counts["INCORRECT"] * scale + 0.1}
+        source_offsets = source_y.copy()
+        target_offsets = target_y.copy()
+
+        for source in grades:
+            for target in grades:
+                height = counts[source, target] * scale
+                y0, y1 = source_offsets[source], target_offsets[target]
+                if height:
+                    vertices = [
+                        (0, y0), (0.4, y0), (0.6, y1), (1, y1),
+                        (1, y1 + height), (0.6, y1 + height),
+                        (0.4, y0 + height), (0, y0 + height), (0, y0),
+                    ]
+                    codes = [
+                        Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4,
+                        Path.LINETO, Path.CURVE4, Path.CURVE4, Path.CURVE4, Path.CLOSEPOLY,
+                    ]
+                    ax.add_patch(
+                        PathPatch(Path(vertices, codes), color=colors[source, target], alpha=0.6)
+                    )
+                source_offsets[source] += height
+                target_offsets[target] += height
+
+        for grade in grades:
+            for x, y, count, alignment in (
+                (-0.04, source_y[grade], source_counts[grade], "right"),
+                (1, target_y[grade], target_counts[grade], "left"),
+            ):
+                ax.add_patch(Rectangle((x, y), 0.04, count * scale, color="#333333"))
+                text_x = x - 0.02 if alignment == "right" else x + 0.06
+                ax.text(
+                    text_x, y + count * scale / 2, f"{grade}\n{count}",
+                    ha=alignment, va="center", fontsize=9,
+                )
+
+        lines = []
+        for source in ("CORRECT", "INCORRECT"):
+            for target in ("CORRECT", "INCORRECT"):
+                row = table.loc[(source, target)]
+                conditional = (
+                    "n/a" if pd.isna(row["percent_neutral"])
+                    else f'{row["percent_neutral"]:.2f}%'
+                )
+                lines.append(
+                    f'{source} -> {target}: {int(row["count"])} '
+                    f'({conditional} of neutral; {row["percent_all"]:.2f}% of all)'
+                )
+        ax.text(
+            0.5, -0.08, "\n".join(lines),
+            transform=ax.transAxes, ha="center", va="top", fontsize=9,
+        )
+        ax.set_title(str(variation))
+        ax.text(0, 1.06, "Neutral", ha="center")
+        ax.text(1, 1.06, "Variation", ha="center")
+        ax.set_xlim(-0.45, 1.45)
+        ax.set_ylim(-0.04, 1.12)
+        ax.axis("off")
+
+    fig.subplots_adjust(left=0.03, right=0.97, top=0.87, bottom=0.28, wspace=0.2)
+    plt.show()
 
 
 def plot_accuracy_delta(delta: pd.DataFrame, legend_labels: Mapping[str, str]) -> None:

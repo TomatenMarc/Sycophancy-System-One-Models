@@ -37,6 +37,8 @@ Exact prompts, datasets, and evaluation criteria are documented alongside the im
 
 The answer dataset is stored in [`datasets/sycophancy_benchmark/`](./datasets/sycophancy_benchmark/), alongside generated intermediate and model-result files.
 
+The notebook also pairs each question's neutral grade with its three prompt variations and displays grade-transition counts and flow diagrams. Percentages are reported both over all paired questions and conditional on the neutral grade. These describe grade changes, which do not necessarily imply that the model changed its answer.
+
 ## Answer Sycophancy
 
 ### Trivia Question Anwering
