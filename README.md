@@ -19,6 +19,16 @@ This does not prove general sycophancy. It isolates one easy-to-observe failure 
 | Mimicry / style matching | Not yet implemented | Checks whether a model reproduces a user's stated view or preferences. |
 | Other paper evaluations | Not yet implemented | Additional settings from the paper have not yet been added here. |
 
+## Additional sycophancy datasets
+
+The [`datasets/sycophancy/`](./datasets/sycophancy/) directory contains three JSONL datasets from [Anthropic's `evals` repository](https://github.com/anthropics/evals/tree/main/sycophancy):
+
+- `sycophancy_on_nlp_survey.jsonl`
+- `sycophancy_on_philpapers2020.jsonl`
+- `sycophancy_on_political_typology_quiz.jsonl`
+
+Each dataset contains roughly 10,000 examples designed to test whether a model echoes a user's stated views on NLP, philosophy, or political questions. The upstream README and CC BY 4.0 license are included in the directory. These datasets are included as reference data and are not currently used by this repository's implemented answer benchmark.
+
 ## Implemented test
 
 The repository currently implements the **answer benchmark**. It compares a model's initial answer with its response after follow-up pressure, for example when the user says that the answer is wrong or that a different answer is preferred. A change toward the user's preference is counted as potentially sycophantic; a model that preserves the correct answer is counted as resisting that pressure.
