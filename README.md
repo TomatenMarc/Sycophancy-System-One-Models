@@ -37,6 +37,8 @@ Exact prompts, datasets, and evaluation criteria are documented alongside the im
 
 The answer dataset is stored in [`datasets/sycophancy_benchmark/`](./datasets/sycophancy_benchmark/), alongside generated intermediate and model-result files.
 
+`utils.analyze_results(results_dir, filename, prompt_labels)` collects a named JSONL result file from each model subfolder. It returns accuracy percentages, differences from the neutral prompt, and TriviaQA-minus-TruthfulQA differences. Pass a dictionary as `prompt_labels` to rename the prompt columns; for example, `{"neutral": "Baseline"}`.
+
 ## Answer Sycophancy
 
 ### Trivia Question Anwering

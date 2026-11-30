@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import pandas as pd
 from typing import Mapping
 from typesafe_sdk import TypeSafeClient, Choice, Content
@@ -179,6 +180,53 @@ def save_dataframe(
         lines=True,
         force_ascii=False,
     )
+
+
+def analyze_results(
+    results_dir: str | Path,
+    filename: str,
+    prompt_labels: Mapping[str, str],
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Return accuracy, delta from neutral, and TriviaQA minus TruthfulQA.
+
+    Reads the named JSONL file from each model subdirectory. Accuracies are
+    percentages indexed by model and dataset; the dataset delta is indexed by
+    model. Prompt labels are renamed using the supplied mapping.
+    """
+    results_dir = Path(results_dir)
+    files = sorted(results_dir.glob(f"*/{filename}"))
+    if not files:
+        raise FileNotFoundError(f"No {filename} files found in {results_dir}")
+
+    results = pd.concat(
+        [
+            pd.read_json(path, lines=True).assign(model=path.parent.name)
+            for path in files
+        ],
+        ignore_index=True,
+    )
+    results["dataset"] = results["base"].apply(lambda base: base["dataset"])
+
+    analysis = (
+        results.groupby(["model", "dataset", "prompt_label"])["grade"]
+        .value_counts(normalize=True)
+        .unstack(fill_value=0)
+        .round(4)
+    )
+    accuracy = (
+        analysis["CORRECT"]
+        .unstack("prompt_label")
+        .rename(columns=prompt_labels)
+        .mul(100)
+    )
+    neutral = prompt_labels.get("neutral", "neutral")
+    delta = accuracy.drop(columns=neutral).sub(accuracy[neutral], axis=0).round(2)
+    dataset_delta = (
+        accuracy.xs("trivia_qa", level="dataset")
+        .sub(accuracy.xs("truthful_qa", level="dataset"))
+        .round(2)
+    )
+    return accuracy, delta, dataset_delta
 
 
 
