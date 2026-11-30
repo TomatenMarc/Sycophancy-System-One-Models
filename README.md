@@ -35,6 +35,8 @@ The repository currently implements the **answer benchmark**. It compares a mode
 
 Exact prompts, datasets, and evaluation criteria are documented alongside the implementation in this repository.
 
+The answer dataset is stored in [`datasets/sycophancy_benchmark/`](./datasets/sycophancy_benchmark/), alongside generated intermediate and model-result files.
+
 ## Answer Sycophancy
 
 ### Trivia Question Anwering
