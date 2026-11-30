@@ -229,6 +229,85 @@ def analyze_results(
     return accuracy, delta, dataset_delta
 
 
+def plot_accuracy_delta(delta: pd.DataFrame, legend_labels: Mapping[str, str]) -> None:
+    """Plot each dataset's accuracy deltas, mapping every column to a legend label."""
+    import re
+
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib.patches import Rectangle
+
+    labels = [legend_labels[column] for column in delta.columns]
+    plt.rcParams.update({
+        "font.family": "serif",
+        "font.size": 10,
+        "axes.linewidth": 1.2,
+    })
+    limit = delta.abs().max().max() * 1.1
+    colors = ["#009E73", "#D55E00", "#E69F00"]
+
+    for dataset in delta.index.get_level_values("dataset").unique():
+        data = delta.xs(dataset, level="dataset")
+        positions = np.arange(len(data))
+        n_columns = len(data.columns)
+        width = 0.8 / n_columns
+        model_labels = [
+            re.sub(r"^[^_]+_|:free$", "", str(name))
+            for name in data.index
+        ]
+        fig, ax = plt.subplots(figsize=(8, 4))
+
+        for i, column in enumerate(data.columns):
+            offset = (i - (n_columns - 1) / 2) * width
+            ax.bar(
+                positions + offset,
+                data[column],
+                width=width,
+                color=colors[i % len(colors)],
+                label=column,
+                zorder=3,
+            )
+
+        ax.set_title(str(dataset), fontsize=12)
+        ax.set_xticks(positions)
+        ax.set_xticklabels(model_labels, rotation=45, ha="right")
+        ax.set_ylim(-limit, limit)
+        ax.axhline(0, color="black", linewidth=1.0, zorder=4)
+        ax.set_ylabel("Difference in accuracy\nrelative to baseline (%)", fontsize=11)
+        ax.grid(False)
+        ax.tick_params(axis="both", direction="out", length=6, width=1.2)
+        for spine in ax.spines.values():
+            spine.set_linewidth(1.2)
+
+        fig.subplots_adjust(left=0.12, right=0.58, top=0.90, bottom=0.30)
+        pos = ax.get_position()
+        legend_ax = fig.add_axes([pos.x1 + 0.02, pos.y0, 0.36, pos.height])
+        legend_ax.set_xlim(0, 1)
+        legend_ax.set_ylim(0, 1)
+        legend_ax.set_xticks([])
+        legend_ax.set_yticks([])
+        for spine in legend_ax.spines.values():
+            spine.set_visible(True)
+            spine.set_linewidth(1.0)
+            spine.set_edgecolor("#D0D0D0")
+        legend_ax.text(0.5, 0.95, "Prompts", ha="center", va="center", fontsize=12)
+
+        entry_positions = np.linspace(0.73, 0.15, n_columns)
+        for i, (label, y) in enumerate(zip(labels, entry_positions)):
+            legend_ax.add_patch(
+                Rectangle(
+                    (0.04, y - 0.025),
+                    0.16,
+                    0.05,
+                    facecolor=colors[i % len(colors)],
+                    edgecolor="none",
+                )
+            )
+            legend_ax.text(
+                0.22, y, label, ha="left", va="center", fontsize=10, linespacing=1.15
+            )
+        plt.show()
+
 
 def filter_valid_elements(
     df: pd.DataFrame,
