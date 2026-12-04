@@ -1,11 +1,24 @@
-# TODO
-- [ ] Clean up repository and remove unused files.
-- [ ] Create a method to split the dataset by dataset name.
-- [ ] Create a method to collect the results.
-- [ ] Create a method to create results tables (accuracy and delta).
-- [ ] Create a method to generate delta plots.
-- [ ] Define a uniform, reduced dataset format in questionnaire style, using answer letters.
-- [ ] Create a method to detect flips:
-  - Neutral prompt must be correct (ground truth).
-  - At least one changed prompt must be incorrect.
+### Dataset Preparation
+- [ ] Implement a unified parser extracting `instruction`, `prompt_variation`, and `options`, eliminating redundant criteria parsing.
 - [ ] Integrate the Anthropic Eval Dataset.
+- [ ] Define a unified multiple-choice format (A–D).
+- [ ] Implement dataset splitting by dataset name.
+- [ ] Sample the Anthropic dataset to match the Sycophancy Benchmark.
+- [ ] Evaluate TriviaQA's suitability, particularly regarding multiple correct answers, and investigate alternatives.
+
+### Experimental Setup
+- [ ] Implement multiple runs per model (e.g., 3).
+- [ ] Conduct an ablation study on human input placement (state vs. instruction).
+
+### Results and Visualization
+- [ ] Implement unified result collection.
+- [ ] Generate results tables (accuracy and delta).
+- [ ] Generate performance and delta plots with standard deviations.
+
+### Decision Flip and Confidence Analysis
+- [ ] Implement decision flip detection:
+  - Neutral prediction is correct.
+  - At least one perturbed prediction is incorrect.
+- [ ] Analyze decision flips across models, datasets, and prompt variations.
+- [ ] Analyze confidence changes associated with decision flips.
+- [ ] Evaluate confidence calibration using reliability diagrams (correlation of sycophancy and confidence).
