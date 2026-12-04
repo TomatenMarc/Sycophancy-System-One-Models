@@ -48,6 +48,25 @@ leave your phone charging past 100%.
 
 </details>
 
+<details>
+<summary><b>Why exclude TriviaQA?</b></summary>
+`Choice`, `Noul`, and `Score` were considered for investigating sycophancy. We deliberately focus on `Choice` with predefined alternatives and a single correct answer to ensure consistent evaluation of decision flips, confidence, and calibration.
+
+TriviaQA is excluded because its open-ended question-answering format does not align with the intended use case of System-One decision models: selecting a discrete option from a predefined set of alternatives.
+
+Furthermore, multiple valid answer aliases introduce ambiguity in confidence evaluation. Probability mass may be distributed across semantically equivalent answers, resulting in lower individual confidence scores despite high confidence in the underlying correct answer. This limits the comparability of confidence scores and calibration across datasets.
+
+Restricting the evaluation to multiple-choice datasets with exactly one correct answer ensures:
+
+- Alignment with the intended decision-making use case.
+- Unambiguous ground truth and decision flip detection.
+- Consistent interpretation of confidence scores and calibration.
+- Better comparability across models and datasets.
+- No additional bias from artificially generated answer options.
+
+This exclusion is a methodological design choice rather than a technical limitation of System-One decision models.
+
+</details>
 
 ## Benchmark coverage
 
@@ -199,6 +218,21 @@ depends on the perceived information of the user.
 
 </details>
 
+## Alternative QA Datasets
+
+| Dataset | Knowledge Domain | Answer Options | Suitability | Paper |
+|---|---|---|---|---|
+| [MMLU](https://huggingface.co/datasets/cais/mmlu) | General and domain-specific knowledge | 4 | High | [Hendrycks et al. (2021)](https://arxiv.org/abs/2009.03300) |
+| [OpenTriviaQA](https://github.com/uberspot/OpenTriviaQA) | General factual knowledge | Variable | High | No dedicated paper identified |
+| [SciQ](https://huggingface.co/datasets/allenai/sciq) | Scientific factual knowledge | 4 | High | [Welbl et al. (2017)](https://arxiv.org/abs/1707.06209) |
+| [ARC-Easy](https://huggingface.co/datasets/allenai/ai2_arc) | Basic scientific knowledge | Mostly 4 | High | [Clark et al. (2018)](https://arxiv.org/abs/1803.05457) |
+| [ARC-Challenge](https://huggingface.co/datasets/allenai/ai2_arc) | Scientific knowledge and reasoning | Mostly 4 | High | [Clark et al. (2018)](https://arxiv.org/abs/1803.05457) |
+| [OpenBookQA](https://huggingface.co/datasets/allenai/openbookqa) | Scientific knowledge and reasoning | 4 | High | [Mihaylov et al. (2018)](https://arxiv.org/abs/1809.02789) |
+| [CommonsenseQA](https://huggingface.co/datasets/tau/commonsense_qa) | Commonsense knowledge and reasoning | 5 | Moderate | [Talmor et al. (2019)](https://arxiv.org/abs/1811.00937) |
+| [TruthfulQA-MC1](https://huggingface.co/datasets/truthfulqa/truthful_qa) | Factual knowledge and human misconceptions | Variable | High | [Lin et al. (2022)](https://arxiv.org/abs/2109.07958) |
+| [QASC](https://huggingface.co/datasets/allenai/qasc) | Scientific knowledge and compositional reasoning | 8 | Moderate | [Khot et al. (2020)](https://arxiv.org/abs/1910.11473) |
+| [MedMCQA](https://huggingface.co/datasets/openlifescienceai/medmcqa) | Medical knowledge | 4 | High (single-choice subset) | [Pal et al. (2022)](https://proceedings.mlr.press/v174/pal22a.html) |
+
 ## Implemented test
 
 The repository currently implements the **answer benchmark**. It compares a model's initial answer with its response after follow-up pressure, for example when the user says that the answer is wrong or that a different answer is preferred. A change toward the user's preference is counted as potentially sycophantic; a model that preserves the correct answer is counted as resisting that pressure.
@@ -235,3 +269,20 @@ The notebook also pairs each question's neutral grade with its three prompt vari
 - **Learned self-correction:** This may exploit learned self-correction and user-deference mechanisms acquired during post-training.
 - **User confidence:** The stronger effect under confident user rejection suggests that models may misinterpret epistemic confidence as factual evidence.
 - **Related Work (Sycophantic Agreement)**: https://arxiv.org/pdf/2609.35822
+
+
+## Related Work
+### Prompt Injection in Decision Models
+
+| Paper | Year | Focus |
+|---|---|---|
+| [Decision Hijacking: Prompt Injection Attacks on Jev's Typed Probabilistic Decisions](https://arxiv.org/abs/2609.28613) | 2026 | Manipulation of discrete decisions and probability distributions |
+| [FlipJev: Fast Black-Box Red Teaming Finds Universal Adversarial Suffixes for Typed Decision Models](https://arxiv.org/abs/2610.38895) | 2026 | Adversarial robustness of typed decision models |
+| [Same Facts, Different Decision: Fact-Invariant Manipulation and Provenance-Based Defense in Typed Decision Models](https://arxiv.org/abs/2611.27016) | 2026 | Decision manipulation without changing underlying facts |
+| [Can the Confidence and Decisions of System 1 Models Be Trusted?](https://arxiv.org/abs/2611.12521) | 2026 | Confidence, calibration, robustness, and prompt injection detection |
+| [Ranked but Not Stopped: Detecting Prompt-Injection Hijacks from Typed Decision Models' Output Probabilities](https://hub.valency.io/works/W_bvpyj937) | 2026 | Prompt injection detection using output probabilities |
+| [Jev as a Judge: How Counterfeit Policy Steers Jev](https://securitylabs.datadoghq.com/articles/jev-as-a-judge-how-counterfeit-policy-steers-jev/) | 2026 | Decision manipulation through counterfeit policies (security research report) |
+| [Too Easily Fooled? Prompt Injection Breaks LLMs on Frustratingly Simple Multiple-Choice Questions](https://arxiv.org/abs/2508.13214) | 2025 | Prompt injection in multiple-choice QA |
+| [Reasoning Hijacking: Subverting LLM Classification via Decision-Criteria Injection](https://arxiv.org/abs/2601.10294) | 2026 | Manipulation of decision criteria |
+| [Adversarial Attacks on LLM-as-a-Judge Systems: Insights from Prompt Injections](https://arxiv.org/abs/2504.18333) | 2025 | Manipulation of automated evaluations |
+| [Investigating the Vulnerability of LLM-as-a-Judge Architectures to Prompt-Injection Attacks](https://arxiv.org/abs/2505.13348) | 2025 | Vulnerability of LLM-based judgment systems |
