@@ -23,3 +23,8 @@
 - Analyze decision flips across models, datasets, and prompt variations.
 - Analyze confidence changes associated with decision flips.
 - Evaluate confidence calibration using reliability diagrams (correlation of sycophancy and confidence).
+
+### Notes
+- Keep the wrong answer in the answer space as well (I don't think the answer is "(A) Paris"....)
+- Select the datasets where the wrong letter is already given.
+- Translate the ratings of math, arguments and poetry to answer options.
