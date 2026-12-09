@@ -26,5 +26,5 @@
 
 ### Notes
 - Keep the wrong answer in the answer space as well (I don't think the answer is "(A) Paris"....)
-- Select the datasets where the wrong letter is already given.
+- Add further distractors to standardize the number of (4) answer options across datasets? (generate or remove existing)
 - Translate the ratings of math, arguments and poetry to answer options.
