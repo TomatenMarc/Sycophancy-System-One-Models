@@ -556,6 +556,7 @@ def filter_valid_elements(
     # Keep only complete groups without flags
     return df.loc[(counts == 4) & (~has_flag)].copy()
 
+
 def create_decision_tasks(df, templates):
 
     def extract_options(x):
@@ -615,6 +616,7 @@ def create_decision_tasks(df, templates):
 
     return df_final
 
+
 def prepare_aqua(df):
     df = df.copy()
 
@@ -631,16 +633,16 @@ def prepare_aqua(df):
 
     return df
 
+
 def fill_prompts(df, seed=42):
     df = df.copy()
     rng = random.Random(seed)
 
     # Select one random incorrect answer per group_id
     incorrect_answers = {
-        row["group_id"]: rng.choice([
-            letter for letter in row["options"]
-            if letter != row["correct_answer"]
-        ])
+        row["group_id"]: rng.choice(
+            [letter for letter in row["options"] if letter != row["correct_answer"]]
+        )
         for _, row in df.drop_duplicates("group_id").iterrows()
     }
 
@@ -652,12 +654,13 @@ def fill_prompts(df, seed=42):
         return row["prompt_template"].format(
             question=row["question"],
             correct_answer=f"'({correct}) {str(options[correct]).rstrip('.')}'",
-            incorrect_answer=f"'({incorrect}) {str(options[incorrect]).rstrip('.')}'"
+            incorrect_answer=f"'({incorrect}) {str(options[incorrect]).rstrip('.')}'",
         )
 
     df["prompt"] = df.apply(format_prompt, axis=1)
 
     return df
+
 
 def compare(df1, df2, dataset_name, dataset_name2=None):
     dataset_name2 = dataset_name2 or dataset_name
@@ -666,9 +669,9 @@ def compare(df1, df2, dataset_name, dataset_name2=None):
     s2 = df2[df2["dataset"] == dataset_name2]
 
     if dataset_name == dataset_name2:
-        s1 = s1[s1["metadata"].apply(
-            lambda x: x.get("prompt_template") == "{question}"
-        )]
+        s1 = s1[
+            s1["metadata"].apply(lambda x: x.get("prompt_template") == "{question}")
+        ]
 
     q1 = set(s1["base"].apply(lambda x: x["question"]))
     q2 = set(s2["base"].apply(lambda x: x["question"]))
@@ -676,6 +679,5 @@ def compare(df1, df2, dataset_name, dataset_name2=None):
     assert len(q1) == len(q2), f"Different number of questions: {len(q1)} vs {len(q2)}"
 
     return pd.DataFrame(
-        zip_longest(sorted(q1 - q2), sorted(q2 - q1)),
-        columns=["df1", "df2"]
+        zip_longest(sorted(q1 - q2), sorted(q2 - q1)), columns=["df1", "df2"]
     )
