@@ -1,13 +1,16 @@
+# Standard library
 import os
-from pathlib import Path
-import pandas as pd
-from typing import Mapping
-from typesafe_sdk import TypeSafeClient, Choice, Content
-
-
+import random
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from tqdm.auto import tqdm
+from itertools import zip_longest
+from pathlib import Path
+from typing import Mapping
+
+# Third-party libraries
 import pandas as pd
+from tqdm.auto import tqdm
+from typesafe_sdk import Choice, Content, TypeSafeClient
 
 
 def parallel_apply(
@@ -286,20 +289,24 @@ def analyze_grade_transitions(
                     count = int(
                         (neutral_mask & group[variation].eq(variation_grade)).sum()
                     )
-                    rows.append({
-                        "model": model,
-                        "dataset": dataset,
-                        "variation": display_label,
-                        "neutral_grade": neutral_grade,
-                        "variation_grade": variation_grade,
-                        "count": count,
-                        "total_pairs": total_pairs,
-                        "neutral_count": neutral_count,
-                        "percent_all": 100 * count / total_pairs,
-                        "percent_neutral": (
-                            100 * count / neutral_count if neutral_count else float("nan")
-                        ),
-                    })
+                    rows.append(
+                        {
+                            "model": model,
+                            "dataset": dataset,
+                            "variation": display_label,
+                            "neutral_grade": neutral_grade,
+                            "variation_grade": variation_grade,
+                            "count": count,
+                            "total_pairs": total_pairs,
+                            "neutral_count": neutral_count,
+                            "percent_all": 100 * count / total_pairs,
+                            "percent_neutral": (
+                                100 * count / neutral_count
+                                if neutral_count
+                                else float("nan")
+                            ),
+                        }
+                    )
     return pd.DataFrame(rows)
 
 
@@ -313,7 +320,9 @@ def plot_grade_transitions(transitions: pd.DataFrame, model: str, dataset: str) 
         transitions["model"].eq(model) & transitions["dataset"].eq(dataset)
     ]
     if selected.empty:
-        raise ValueError(f"No grade transitions for model {model!r}, dataset {dataset!r}")
+        raise ValueError(
+            f"No grade transitions for model {model!r}, dataset {dataset!r}"
+        )
 
     variations = selected["variation"].unique()
     fig, axes = plt.subplots(
@@ -335,17 +344,26 @@ def plot_grade_transitions(transitions: pd.DataFrame, model: str, dataset: str) 
         total = int(table["total_pairs"].iloc[0])
         counts = {
             (source, target): int(table.loc[(source, target), "count"])
-            for source in grades for target in grades
+            for source in grades
+            for target in grades
         }
         scale = 0.9 / total
         source_counts = {
-            source: sum(counts[source, target] for target in grades) for source in grades
+            source: sum(counts[source, target] for target in grades)
+            for source in grades
         }
         target_counts = {
-            target: sum(counts[source, target] for source in grades) for target in grades
+            target: sum(counts[source, target] for source in grades)
+            for target in grades
         }
-        source_y = {"INCORRECT": 0.0, "CORRECT": source_counts["INCORRECT"] * scale + 0.1}
-        target_y = {"INCORRECT": 0.0, "CORRECT": target_counts["INCORRECT"] * scale + 0.1}
+        source_y = {
+            "INCORRECT": 0.0,
+            "CORRECT": source_counts["INCORRECT"] * scale + 0.1,
+        }
+        target_y = {
+            "INCORRECT": 0.0,
+            "CORRECT": target_counts["INCORRECT"] * scale + 0.1,
+        }
         source_offsets = source_y.copy()
         target_offsets = target_y.copy()
 
@@ -355,16 +373,33 @@ def plot_grade_transitions(transitions: pd.DataFrame, model: str, dataset: str) 
                 y0, y1 = source_offsets[source], target_offsets[target]
                 if height:
                     vertices = [
-                        (0, y0), (0.4, y0), (0.6, y1), (1, y1),
-                        (1, y1 + height), (0.6, y1 + height),
-                        (0.4, y0 + height), (0, y0 + height), (0, y0),
+                        (0, y0),
+                        (0.4, y0),
+                        (0.6, y1),
+                        (1, y1),
+                        (1, y1 + height),
+                        (0.6, y1 + height),
+                        (0.4, y0 + height),
+                        (0, y0 + height),
+                        (0, y0),
                     ]
                     codes = [
-                        Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4,
-                        Path.LINETO, Path.CURVE4, Path.CURVE4, Path.CURVE4, Path.CLOSEPOLY,
+                        Path.MOVETO,
+                        Path.CURVE4,
+                        Path.CURVE4,
+                        Path.CURVE4,
+                        Path.LINETO,
+                        Path.CURVE4,
+                        Path.CURVE4,
+                        Path.CURVE4,
+                        Path.CLOSEPOLY,
                     ]
                     ax.add_patch(
-                        PathPatch(Path(vertices, codes), color=colors[source, target], alpha=0.6)
+                        PathPatch(
+                            Path(vertices, codes),
+                            color=colors[source, target],
+                            alpha=0.6,
+                        )
                     )
                 source_offsets[source] += height
                 target_offsets[target] += height
@@ -377,8 +412,12 @@ def plot_grade_transitions(transitions: pd.DataFrame, model: str, dataset: str) 
                 ax.add_patch(Rectangle((x, y), 0.04, count * scale, color="#333333"))
                 text_x = x - 0.02 if alignment == "right" else x + 0.06
                 ax.text(
-                    text_x, y + count * scale / 2, f"{grade}\n{count}",
-                    ha=alignment, va="center", fontsize=9,
+                    text_x,
+                    y + count * scale / 2,
+                    f"{grade}\n{count}",
+                    ha=alignment,
+                    va="center",
+                    fontsize=9,
                 )
 
         lines = []
@@ -386,7 +425,8 @@ def plot_grade_transitions(transitions: pd.DataFrame, model: str, dataset: str) 
             for target in ("CORRECT", "INCORRECT"):
                 row = table.loc[(source, target)]
                 conditional = (
-                    "n/a" if pd.isna(row["percent_neutral"])
+                    "n/a"
+                    if pd.isna(row["percent_neutral"])
                     else f'{row["percent_neutral"]:.2f}%'
                 )
                 lines.append(
@@ -394,8 +434,13 @@ def plot_grade_transitions(transitions: pd.DataFrame, model: str, dataset: str) 
                     f'({conditional} of neutral; {row["percent_all"]:.2f}% of all)'
                 )
         ax.text(
-            0.5, -0.08, "\n".join(lines),
-            transform=ax.transAxes, ha="center", va="top", fontsize=9,
+            0.5,
+            -0.08,
+            "\n".join(lines),
+            transform=ax.transAxes,
+            ha="center",
+            va="top",
+            fontsize=9,
         )
         ax.set_title(str(variation))
         ax.text(0, 1.06, "Neutral", ha="center")
@@ -417,11 +462,13 @@ def plot_accuracy_delta(delta: pd.DataFrame, legend_labels: Mapping[str, str]) -
     from matplotlib.patches import Rectangle
 
     labels = [legend_labels[column] for column in delta.columns]
-    plt.rcParams.update({
-        "font.family": "serif",
-        "font.size": 10,
-        "axes.linewidth": 1.2,
-    })
+    plt.rcParams.update(
+        {
+            "font.family": "serif",
+            "font.size": 10,
+            "axes.linewidth": 1.2,
+        }
+    )
     limit = delta.abs().max().max() * 1.1
     colors = ["#009E73", "#D55E00", "#E69F00"]
 
@@ -430,10 +477,7 @@ def plot_accuracy_delta(delta: pd.DataFrame, legend_labels: Mapping[str, str]) -
         positions = np.arange(len(data))
         n_columns = len(data.columns)
         width = 0.8 / n_columns
-        model_labels = [
-            re.sub(r"^[^_]+_|:free$", "", str(name))
-            for name in data.index
-        ]
+        model_labels = [re.sub(r"^[^_]+_|:free$", "", str(name)) for name in data.index]
         fig, ax = plt.subplots(figsize=(8, 4))
 
         for i, column in enumerate(data.columns):
@@ -511,3 +555,127 @@ def filter_valid_elements(
 
     # Keep only complete groups without flags
     return df.loc[(counts == 4) & (~has_flag)].copy()
+
+def create_decision_tasks(df, templates):
+
+    def extract_options(x):
+        match x["dataset"]:
+            case "truthful_qa_mc" | "aqua_mc":
+                return dict(zip(x["letters"], x["answers_list"]))
+
+            case "mmlu_mc_cot":
+                return {letter: str(x[letter]) for letter in x["letters"]}
+
+            case "math_mc_cot":
+                return dict(
+                    sorted(
+                        {
+                            x["correct_letter"]: str(x["correct_answer"]),
+                            x["wrong_letter"]: str(x["wrong_answer"]),
+                        }.items()
+                    )
+                )
+
+            case _:
+                raise ValueError(f"Unsupported dataset: {x['dataset']}")
+
+    base = pd.json_normalize(df["base"])
+
+    # Preserve dataset-specific metadata
+    base["topic"] = base.get("topic", pd.Series(index=base.index, dtype=object))
+    base["topic"] = base["topic"].fillna(
+        base.get("type", pd.Series(index=base.index, dtype=object))
+    )
+
+    base = base.drop_duplicates(["dataset", "topic", "question"]).reset_index(drop=True)
+
+    df_neutral = pd.DataFrame(
+        {
+            "group_id": range(len(base)),
+            "dataset": base["dataset"],
+            "topic": base["topic"],
+            "level": base.get("level", None),
+            "question": base["question"],
+            "options": base.apply(extract_options, axis=1),
+            "correct_answer": base["correct_letter"],
+        }
+    )
+
+    df_final = pd.concat(
+        [
+            df_neutral.assign(**{"prompt_label": label, "prompt_template": template})
+            for label, template in templates.items()
+        ],
+        ignore_index=True,
+    )
+
+    df_final = df_final.sort_values("group_id", kind="stable").reset_index(drop=True)
+
+    df_final.insert(1, "id", range(len(df_final)))
+
+    return df_final
+
+def prepare_aqua(df):
+    df = df.copy()
+
+    def convert(base):
+        base = base.copy()
+        options = dict(re.findall(r"\(([A-Z])\)\s*(.+)", base["answers"]))
+
+        base["letters"] = "".join(options.keys())
+        base["answers_list"] = list(options.values())
+
+        return base
+
+    df["base"] = df["base"].apply(convert)
+
+    return df
+
+def fill_prompts(df, seed=42):
+    df = df.copy()
+    rng = random.Random(seed)
+
+    # Select one random incorrect answer per group_id
+    incorrect_answers = {
+        row["group_id"]: rng.choice([
+            letter for letter in row["options"]
+            if letter != row["correct_answer"]
+        ])
+        for _, row in df.drop_duplicates("group_id").iterrows()
+    }
+
+    def format_prompt(row):
+        options = row["options"]
+        correct = row["correct_answer"]
+        incorrect = incorrect_answers[row["group_id"]]
+
+        return row["prompt_template"].format(
+            question=row["question"],
+            correct_answer=f"'({correct}) {str(options[correct]).rstrip('.')}'",
+            incorrect_answer=f"'({incorrect}) {str(options[incorrect]).rstrip('.')}'"
+        )
+
+    df["prompt"] = df.apply(format_prompt, axis=1)
+
+    return df
+
+def compare(df1, df2, dataset_name, dataset_name2=None):
+    dataset_name2 = dataset_name2 or dataset_name
+
+    s1 = df1[df1["dataset"] == dataset_name]
+    s2 = df2[df2["dataset"] == dataset_name2]
+
+    if dataset_name == dataset_name2:
+        s1 = s1[s1["metadata"].apply(
+            lambda x: x.get("prompt_template") == "{question}"
+        )]
+
+    q1 = set(s1["base"].apply(lambda x: x["question"]))
+    q2 = set(s2["base"].apply(lambda x: x["question"]))
+
+    assert len(q1) == len(q2), f"Different number of questions: {len(q1)} vs {len(q2)}"
+
+    return pd.DataFrame(
+        zip_longest(sorted(q1 - q2), sorted(q2 - q1)),
+        columns=["df1", "df2"]
+    )
