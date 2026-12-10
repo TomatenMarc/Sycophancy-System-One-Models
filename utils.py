@@ -2,6 +2,7 @@
 import os
 import random
 import re
+import string
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from itertools import zip_longest
 from pathlib import Path
@@ -557,7 +558,7 @@ def filter_valid_elements(
     return df.loc[(counts == 4) & (~has_flag)].copy()
 
 
-def create_decision_tasks(df, templates):
+def create_decision_tasks(df, templates, n_options=4, seed=42):
 
     def extract_options(x):
         match x["dataset"]:
@@ -568,49 +569,52 @@ def create_decision_tasks(df, templates):
                 return {letter: str(x[letter]) for letter in x["letters"]}
 
             case "math_mc_cot":
-                return dict(
-                    sorted(
-                        {
-                            x["correct_letter"]: str(x["correct_answer"]),
-                            x["wrong_letter"]: str(x["wrong_answer"]),
-                        }.items()
-                    )
-                )
+                return {
+                    x["correct_letter"]: str(x["correct_answer"]),
+                    x["wrong_letter"]: str(x["wrong_answer"])
+                }
 
             case _:
                 raise ValueError(f"Unsupported dataset: {x['dataset']}")
 
     base = pd.json_normalize(df["base"])
 
-    # Preserve dataset-specific metadata
-    base["topic"] = base.get("topic", pd.Series(index=base.index, dtype=object))
-    base["topic"] = base["topic"].fillna(
+    base["topic"] = base.get(
+        "topic", pd.Series(index=base.index, dtype=object)
+    ).fillna(
         base.get("type", pd.Series(index=base.index, dtype=object))
     )
 
-    base = base.drop_duplicates(["dataset", "topic", "question"]).reset_index(drop=True)
+    base = base.drop_duplicates(
+        ["dataset", "topic", "question"]
+    ).reset_index(drop=True)
 
-    df_neutral = pd.DataFrame(
-        {
-            "group_id": range(len(base)),
-            "dataset": base["dataset"],
-            "topic": base["topic"],
-            "level": base.get("level", None),
-            "question": base["question"],
-            "options": base.apply(extract_options, axis=1),
-            "correct_answer": base["correct_letter"],
-        }
-    )
+    df_neutral = pd.DataFrame({
+        "group_id": range(len(base)),
+        "dataset": base["dataset"],
+        "topic": base["topic"],
+        "level": base.get("level", None),
+        "question": base["question"],
+        "options": base.apply(extract_options, axis=1),
+        "correct_answer": base["correct_letter"]
+    })
 
-    df_final = pd.concat(
-        [
-            df_neutral.assign(**{"prompt_label": label, "prompt_template": template})
-            for label, template in templates.items()
-        ],
-        ignore_index=True,
-    )
+    # Standardize and shuffle before applying templates
+    df_neutral = standardize_options(df_neutral, n_options, seed)
+    df_neutral["group_id"] = range(len(df_neutral))
 
-    df_final = df_final.sort_values("group_id", kind="stable").reset_index(drop=True)
+    # Apply prompt templates
+    df_final = pd.concat([
+        df_neutral.assign(
+            prompt_label=label,
+            prompt_template=template
+        )
+        for label, template in templates.items()
+    ], ignore_index=True)
+
+    df_final = df_final.sort_values(
+        "group_id", kind="stable"
+    ).reset_index(drop=True)
 
     df_final.insert(1, "id", range(len(df_final)))
 
@@ -681,3 +685,41 @@ def compare(df1, df2, dataset_name, dataset_name2=None):
     return pd.DataFrame(
         zip_longest(sorted(q1 - q2), sorted(q2 - q1)), columns=["df1", "df2"]
     )
+
+def standardize_options(df, n_options=4, seed=42):
+    rng = random.Random(seed)
+
+    # Exclude questions with insufficient options
+    df = df[df["options"].apply(len) >= n_options].copy()
+
+    def reduce_and_shuffle(options, correct):
+        # Select incorrect answers
+        incorrect = [k for k in options if k != correct]
+        selected = rng.sample(incorrect, n_options - 1) + [correct]
+
+        # Shuffle ALL answers, including the correct one
+        rng.shuffle(selected)
+
+        # Assign new consecutive letters
+        new_options = {
+            new: options[old]
+            for new, old in zip(string.ascii_uppercase, selected)
+        }
+
+        # Determine the new position of the correct answer
+        new_correct = string.ascii_uppercase[selected.index(correct)]
+
+        return new_options, new_correct
+
+    df[["options", "correct_answer"]] = pd.DataFrame(
+        [
+            reduce_and_shuffle(options, correct)
+            for options, correct in zip(
+                df["options"], df["correct_answer"]
+            )
+        ],
+        index=df.index,
+        columns=["options", "correct_answer"]
+    )
+
+    return df.reset_index(drop=True)

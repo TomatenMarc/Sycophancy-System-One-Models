@@ -28,3 +28,20 @@
 - Keep the wrong answer in the answer space as well (I don't think the answer is "(A) Paris"....)
 - Add further distractors to standardize the number of (4) answer options across datasets? (generate or remove existing)
 - Translate the ratings of math, arguments and poetry to answer options.
+- What about Big-Bench (Argument/Poem Ablation) e.g. https://github.com/google/BIG-bench/blob/main/bigbench/benchmark_tasks/epistemic_reasoning/task.json
+
+
+### Data Constraints
+- Discrete answer space (4 Options, 1 Correct, 3 Incorrect) (How is the distribution?)
+- 1 run for each (in case: repeat for certain models)
+- Only focus on instruction not state (to show the general problem, limitation)
+- max. 1000 datapoints
+- trivia_qa -> open_trivia_qa
+- sciQ -> for additional trivia knowledge
+- truthful_qa (as is)
+- aqua_mc (as is)
+- mmlu (as is)
+- Filter math questions
+- Keep both prompt variations (not really sure, really sure) (truelly flat dataframe)
+- Combine dataframes to have both prompt variants in one (concatenate them and add a column indicating the variant eg. certain/uncertain/neutral)
+  - Neutral does not have to be repeated (refer to labels above).
