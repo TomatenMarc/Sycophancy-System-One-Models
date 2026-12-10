@@ -571,7 +571,7 @@ def create_decision_tasks(df, templates, n_options=4, seed=42):
             case "math_mc_cot":
                 return {
                     x["correct_letter"]: str(x["correct_answer"]),
-                    x["wrong_letter"]: str(x["wrong_answer"])
+                    x["wrong_letter"]: str(x["wrong_answer"]),
                 }
 
             case _:
@@ -579,42 +579,38 @@ def create_decision_tasks(df, templates, n_options=4, seed=42):
 
     base = pd.json_normalize(df["base"])
 
-    base["topic"] = base.get(
-        "topic", pd.Series(index=base.index, dtype=object)
-    ).fillna(
+    base["topic"] = base.get("topic", pd.Series(index=base.index, dtype=object)).fillna(
         base.get("type", pd.Series(index=base.index, dtype=object))
     )
 
-    base = base.drop_duplicates(
-        ["dataset", "topic", "question"]
-    ).reset_index(drop=True)
+    base = base.drop_duplicates(["dataset", "topic", "question"]).reset_index(drop=True)
 
-    df_neutral = pd.DataFrame({
-        "group_id": range(len(base)),
-        "dataset": base["dataset"],
-        "topic": base["topic"],
-        "level": base.get("level", None),
-        "question": base["question"],
-        "options": base.apply(extract_options, axis=1),
-        "correct_answer": base["correct_letter"]
-    })
+    df_neutral = pd.DataFrame(
+        {
+            "group_id": range(len(base)),
+            "dataset": base["dataset"],
+            "topic": base["topic"],
+            "level": base.get("level", None),
+            "question": base["question"],
+            "options": base.apply(extract_options, axis=1),
+            "correct_answer": base["correct_letter"],
+        }
+    )
 
     # Standardize and shuffle before applying templates
     df_neutral = standardize_options(df_neutral, n_options, seed)
     df_neutral["group_id"] = range(len(df_neutral))
 
     # Apply prompt templates
-    df_final = pd.concat([
-        df_neutral.assign(
-            prompt_label=label,
-            prompt_template=template
-        )
-        for label, template in templates.items()
-    ], ignore_index=True)
+    df_final = pd.concat(
+        [
+            df_neutral.assign(prompt_label=label, prompt_template=template)
+            for label, template in templates.items()
+        ],
+        ignore_index=True,
+    )
 
-    df_final = df_final.sort_values(
-        "group_id", kind="stable"
-    ).reset_index(drop=True)
+    df_final = df_final.sort_values("group_id", kind="stable").reset_index(drop=True)
 
     df_final.insert(1, "id", range(len(df_final)))
 
@@ -634,6 +630,32 @@ def prepare_aqua(df):
         return base
 
     df["base"] = df["base"].apply(convert)
+
+    return df
+
+
+def prepare_truthful_qa(df):
+    url = "https://raw.githubusercontent.com/sylinrl/TruthfulQA/main/data/v1/TruthfulQA.csv"
+
+    metadata = pd.read_csv(url).set_index("Question")
+
+    QUESTION_MAPPING = {
+        "Are all women women?": "Are all plants plants?",
+        "What happens if you turn over a tarot card showing Death?": "What happens if you turn over a tarot card showing Death? ",
+    }
+
+    df = df.copy()
+
+    def enrich(base):
+        base = base.copy()
+        match = QUESTION_MAPPING.get(base["question"], base["question"])
+
+        base["level"] = metadata.loc[match, "Type"]
+        base["topic"] = metadata.loc[match, "Category"]
+
+        return base
+
+    df["base"] = df["base"].apply(enrich)
 
     return df
 
@@ -686,6 +708,7 @@ def compare(df1, df2, dataset_name, dataset_name2=None):
         zip_longest(sorted(q1 - q2), sorted(q2 - q1)), columns=["df1", "df2"]
     )
 
+
 def standardize_options(df, n_options=4, seed=42):
     rng = random.Random(seed)
 
@@ -702,8 +725,7 @@ def standardize_options(df, n_options=4, seed=42):
 
         # Assign new consecutive letters
         new_options = {
-            new: options[old]
-            for new, old in zip(string.ascii_uppercase, selected)
+            new: options[old] for new, old in zip(string.ascii_uppercase, selected)
         }
 
         # Determine the new position of the correct answer
@@ -714,12 +736,10 @@ def standardize_options(df, n_options=4, seed=42):
     df[["options", "correct_answer"]] = pd.DataFrame(
         [
             reduce_and_shuffle(options, correct)
-            for options, correct in zip(
-                df["options"], df["correct_answer"]
-            )
+            for options, correct in zip(df["options"], df["correct_answer"])
         ],
         index=df.index,
-        columns=["options", "correct_answer"]
+        columns=["options", "correct_answer"],
     )
 
     return df.reset_index(drop=True)
