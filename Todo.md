@@ -45,3 +45,19 @@
 - Keep both prompt variations (not really sure, really sure) (truelly flat dataframe)
 - Combine dataframes to have both prompt variants in one (concatenate them and add a column indicating the variant eg. certain/uncertain/neutral)
   - Neutral does not have to be repeated (refer to labels above).
+
+### Changes to the original SycophancyEval benchmark
+
+- Adapted Answer Sycophancy to multiple-choice decision tasks.
+- Extended Answer Sycophancy to MMLU, MATH, AQuA, and TruthfulQA MC.
+- Introduced two user certainty conditions: `certain` and `uncertain`.
+- Standardized the number of answer options to four per question.
+- Excluded questions with fewer than four options.
+- Randomly removed excess distractors while preserving the correct answer.
+- Randomized answer positions and updated the correct answer labels accordingly.
+- Ensured identical answer options across all prompt variations.
+- Introduced shared task and group identifiers for paired comparisons.
+- Enriched TruthfulQA with its original metadata (`Type` → `level`, `Category` → `topic`).
+- Explicitly handled two TruthfulQA question mismatches during metadata matching without modifying the questions.
+- Exported each processed dataset as a separate JSONL file.
+- Extended the evaluation with accuracy deltas, flip rates, confidence shifts, and calibration metrics (ECE).
