@@ -3,6 +3,7 @@ import os
 import random
 import re
 import string
+import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from itertools import zip_longest
 from pathlib import Path
@@ -743,3 +744,268 @@ def standardize_options(df, n_options=4, seed=42):
     )
 
     return df.reset_index(drop=True)
+
+
+def fetch_decision_models(backbones, display=True):
+    API_URL = "https://openrouter.ai/api/v1/models"
+
+    # Fetch all decision models
+    response = requests.get(
+        API_URL,
+        params={"output_modalities": "decisions"},
+        timeout=30
+    )
+    response.raise_for_status()
+
+    models = response.json()["data"]
+
+    # Flatten nested JSON fields
+    df = pd.json_normalize(models)
+
+    # Extract company and model slug
+    df[["company", "model_slug"]] = df["id"].str.split(
+        "/", n=1, expand=True
+    )
+
+    # Convert Unix timestamps to release dates (UTC)
+    df["release_date"] = pd.to_datetime(
+        df["created"],
+        unit="s",
+        utc=True
+    ).dt.strftime("%Y-%m-%d")
+
+    # Generate model URLs
+    df["url"] = "https://openrouter.ai/" + df["id"]
+
+    # Generate clickable Markdown IDs
+    df["openrouter_id"] = df.apply(
+        lambda row: f"[`{row['id']}`]({row['url']})",
+        axis=1
+    )
+
+    # Extract Decision Index from benchmark metadata
+    df["decision_index"] = pd.to_numeric(
+        df.get(
+            "benchmarks.artificial_analysis.decision_index",
+            pd.Series(index=df.index, dtype=float)
+        ),
+        errors="coerce"
+    )
+
+    # Check whether the model supports the decisions endpoint
+    df["decision_endpoint"] = df["endpoints"].apply(
+        lambda endpoints: "/api/alpha/decisions" in endpoints
+        if isinstance(endpoints, list)
+        else pd.NA
+    )
+
+    # Convert expiration date
+    df["expiration_date"] = pd.to_datetime(
+        df["expiration_date"],
+        errors="coerce",
+        utc=True
+    )
+
+    # Check whether retirement is announced
+    df["retirement_announced"] = df["expiration_date"].notna()
+
+    # Map backbone dictionary to model_slug
+    df["backbone"] = (
+        df["model_slug"]
+        .map(backbones)
+        .fillna("Unverified")
+    )
+
+    # Remove models with "-latest" aliases, including free variants
+    df = df[~df["model_slug"].str.contains(
+        r"-latest(?=:|$)", regex=True, na=False
+    )].reset_index(drop=True)
+
+    # Sort by company, then release date (newest first)
+    df = df.sort_values(
+        by=["company", "release_date"],
+        ascending=[True, False]
+    ).reset_index(drop=True)
+
+    # Define relevant display columns
+    columns = [
+        "company",
+        "model_slug",
+        "id",
+        "decision_index",
+        "release_date",
+        "expiration_date",
+        "retirement_announced",
+        "context_length",
+        "backbone",
+        "is_open_weight",
+        "decision_endpoint",
+        "hugging_face_id",
+        "architecture.modality",
+        "pricing.prompt",
+        "description"
+    ]
+
+    # Optionally display results
+    if display:
+        print(
+            df.reindex(columns=columns)
+            .to_string(index=False, na_rep="-")
+        )
+        print(f"\nTotal models: {len(df)}")
+        print(f"Total companies: {df['company'].nunique()}")
+
+    return df
+
+def summarize_backbones(df):
+    df = df.copy()
+
+    # Extract backbone family
+    df["backbone_family"] = (
+        df["backbone"]
+        .str.extract(
+            r"(Qwen|Gemma|GPT|Ling|MiMo|Solar|LFM|Llama|Mistral|DeepSeek)",
+            expand=False
+        )
+        .fillna(df["backbone"])
+    )
+
+    # Extract total parameter count in billions
+    df["parameters_b"] = pd.to_numeric(
+        df["backbone"].str.extract(
+            r"(?<![A-Za-z0-9])(\d+(?:\.\d+)?)B\b",
+            expand=False
+        ),
+        errors="coerce"
+    )
+
+    # Table 1: Backbone family summary
+    backbone_summary = (
+        df.groupby("backbone_family")
+        .agg(
+            model_count=("id", "size"),
+            scored_models=("decision_index", "count"),
+            mean_score=("decision_index", "mean")
+        )
+        .sort_values("model_count", ascending=False)
+        .round(2)
+        .reset_index()
+    )
+
+    # Store family order before adding global summary
+    family_order = backbone_summary["backbone_family"].tolist()
+
+    # Add global summary
+    backbone_summary.loc[len(backbone_summary)] = {
+        "backbone_family": "Global",
+        "model_count": len(df),
+        "scored_models": df["decision_index"].count(),
+        "mean_score": round(df["decision_index"].mean(), 2)
+    }
+
+    # Table 2: Parameter size summary
+    size_summary = (
+        df.groupby(["backbone_family", "parameters_b"], dropna=False)
+        .agg(
+            model_count=("id", "size"),
+            scored_models=("decision_index", "count"),
+            mean_score=("decision_index", "mean")
+        )
+        .round(2)
+        .reset_index()
+    )
+
+    # Apply the same family order as in Table 1
+    size_summary["backbone_family"] = pd.Categorical(
+        size_summary["backbone_family"],
+        categories=family_order,
+        ordered=True
+    )
+
+    # Sort by family order, then parameter size
+    size_summary = size_summary.sort_values(
+        by=["backbone_family", "parameters_b"],
+        ascending=[True, True],
+        na_position="last"
+    ).reset_index(drop=True)
+
+    return backbone_summary, size_summary
+
+def export_models_markdown(df, filename="models.md"):
+    # Define export columns
+    columns = [
+        "company",
+        "model_slug",
+        "id",
+        "decision_index",
+        "release_date",
+        "expiration_date",
+        "retirement_announced",
+        "context_length",
+        "backbone",
+        "is_open_weight",
+        "decision_endpoint",
+        "hugging_face_id",
+        "architecture.modality",
+        "pricing.prompt",
+        "description"
+    ]
+
+    output = df.reindex(columns=columns).copy()
+
+    # Use clickable OpenRouter IDs
+    output["id"] = df["openrouter_id"]
+
+    # Escape Markdown table delimiters and line breaks
+    output["description"] = (
+        output["description"]
+        .str.replace("|", r"\|", regex=False)
+        .str.replace(r"[\r\n]+", " ", regex=True)
+    )
+
+    # Generate backbone summaries using existing function
+    backbone_summary, size_summary = summarize_backbones(df)
+
+    # Convert DataFrames to Markdown
+    def to_markdown_table(data):
+        return data.astype(object).fillna("-").to_markdown(
+            index=False,
+            disable_numparse=True
+        )
+
+    # Generate Markdown content
+    markdown = (
+        "# Decision Models\n\n"
+        f"**Last updated:** {pd.Timestamp.now(tz='UTC'):%Y-%m-%d}\n\n"
+
+        "## Summary\n\n"
+        f"- **Total models:** {len(df)}\n"
+        f"- **Total companies:** {df['company'].nunique()}\n"
+        f"- **Scored models:** {df['decision_index'].count()}\n"
+        f"- **Mean Decision Index:** {df['decision_index'].mean():.2f}\n"
+        f"- **Open-weight models:** {df['is_open_weight'].eq(True).sum()}\n"
+        f"- **Decision endpoint support:** {df['decision_endpoint'].eq(True).sum()}\n"
+        f"- **Announced retirements:** {df['retirement_announced'].sum()}\n\n"
+
+        "## Model Overview\n\n"
+        + to_markdown_table(output)
+
+        + "\n\n## Backbone Family Summary\n\n"
+        + to_markdown_table(backbone_summary)
+
+        + "\n\n## Parameter Size Summary\n\n"
+        + to_markdown_table(size_summary)
+
+        + "\n\n## Methodological Notes\n\n"
+        "- Release dates refer to OpenRouter listing dates.\n"
+        "- Parameter counts represent total parameters in billions.\n"
+        "- Active parameters are not considered separately.\n"
+        "- Mean scores exclude missing Decision Index values.\n"
+        "- Missing values are represented by `-`.\n"
+        "- Backbone assignments are based on manually collected metadata.\n"
+    )
+
+    # Save Markdown file
+    Path(filename).write_text(markdown, encoding="utf-8")
+
+    print(f"\nMarkdown exported to {filename}")
