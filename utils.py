@@ -934,14 +934,45 @@ def summarize_backbones(df):
 def export_models_markdown(df, filename="models.md"):
     df = df.copy()
 
-    # Model selection criteria
+    # --------------------------------------------------
+    # Model selection
+    # --------------------------------------------------
+
+    # Technical eligibility
     df["selected"] = (
         df["decision_endpoint"].eq(True) &
         df["retirement_announced"].eq(False)
     ).fillna(False)
 
+    # Identify free variants
+    df["is_free_variant"] = df["id"].str.endswith(":free")
+
+    # Normalize model IDs for deduplication
+    df["canonical_id"] = df["id"].str.replace(
+        r":free$", "", regex=True
+    )
+
+    # Identify eligible free endpoints
+    eligible_free_ids = set(
+        df.loc[
+            df["selected"] & df["is_free_variant"],
+            "canonical_id"
+        ]
+    )
+
+    # Exclude redundant non-free variants
+    df.loc[
+        ~df["is_free_variant"] &
+        df["canonical_id"].isin(eligible_free_ids),
+        "selected"
+    ] = False
+
     # Create filtered DataFrame for selected candidates
     candidates = df[df["selected"]].copy()
+
+    # --------------------------------------------------
+    # Model overview
+    # --------------------------------------------------
 
     # Define export columns
     columns = [
@@ -986,7 +1017,10 @@ def export_models_markdown(df, filename="models.md"):
             disable_numparse=True
         )
 
-    # Generate general and selected model statistics
+    # --------------------------------------------------
+    # Summary statistics
+    # --------------------------------------------------
+
     summary = pd.DataFrame({
         "Metric": [
             "Total models",
@@ -995,7 +1029,8 @@ def export_models_markdown(df, filename="models.md"):
             "Mean Decision Index",
             "Open-weight models",
             "Decision endpoint support",
-            "Announced retirements"
+            "Announced retirements",
+            "Free variants"
         ],
         "All models": [
             len(df),
@@ -1004,7 +1039,8 @@ def export_models_markdown(df, filename="models.md"):
             round(df["decision_index"].mean(), 2),
             df["is_open_weight"].eq(True).sum(),
             df["decision_endpoint"].eq(True).sum(),
-            df["retirement_announced"].sum()
+            df["retirement_announced"].sum(),
+            df["is_free_variant"].sum()
         ],
         "Selected models": [
             len(candidates),
@@ -1013,21 +1049,34 @@ def export_models_markdown(df, filename="models.md"):
             round(candidates["decision_index"].mean(), 2),
             candidates["is_open_weight"].eq(True).sum(),
             candidates["decision_endpoint"].eq(True).sum(),
-            candidates["retirement_announced"].sum()
+            candidates["retirement_announced"].sum(),
+            candidates["is_free_variant"].sum()
         ]
     })
 
-    selection_rate = len(candidates) / len(df) * 100 if len(df) else 0
+    # Calculate selection rate
+    selection_rate = (
+        len(candidates) / len(df) * 100
+        if len(df) else 0
+    )
 
+    # --------------------------------------------------
     # Generate Markdown content
+    # --------------------------------------------------
+
     markdown = (
         "# Decision Models\n\n"
         f"**Last updated:** {pd.Timestamp.now(tz='UTC'):%Y-%m-%d}\n\n"
 
         "## Model Selection\n\n"
         "Models are selected according to the following criteria:\n\n"
+
         "- The model supports the Decisions API.\n"
-        "- The model has no announced retirement date.\n\n"
+        "- The model has no announced retirement date.\n"
+        "- Redundant non-free variants are excluded when an eligible "
+        "free endpoint of the same model exists.\n"
+        "- Non-free variants remain eligible if no eligible free "
+        "endpoint exists.\n\n"
 
         f"- **Initial model population:** {len(df)}\n"
         f"- **Selected models:** {len(candidates)}\n"
@@ -1060,13 +1109,25 @@ def export_models_markdown(df, filename="models.md"):
         "- Decision Index scores are not used as selection criteria.\n"
         "- Models with missing selection-related metadata are excluded "
         "if eligibility cannot be established.\n"
-        "- Dynamic model aliases (:latest) are removed during data retrieval.\n"
+        "- Dynamic model aliases are removed during data retrieval.\n"
+        "- Model IDs differing only by the `:free` suffix are assumed "
+        "to represent the same underlying model.\n"
+        "- Free endpoints are preferred over their non-free counterparts "
+        "to minimize experimental costs and avoid duplicate evaluations.\n"
+        "- Checkpoint identity and experimental compatibility are "
+        "not independently verified during selection.\n"
     )
 
+    # --------------------------------------------------
     # Save Markdown file
+    # --------------------------------------------------
+
     Path(filename).write_text(markdown, encoding="utf-8")
 
     print(f"\nMarkdown exported to {filename}")
-    print(f"Selected models: {len(candidates)}/{len(df)}")
+    print(f"Total models: {len(df)}")
+    print(f"Selected models: {len(candidates)}")
+    print(f"Excluded models: {len(df) - len(candidates)}")
+    print(f"Selection rate: {selection_rate:.2f}%")
 
-    return candidates
+    return candidates.reset_index(drop=True)

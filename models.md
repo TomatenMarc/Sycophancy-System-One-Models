@@ -8,23 +8,26 @@ Models are selected according to the following criteria:
 
 - The model supports the Decisions API.
 - The model has no announced retirement date.
+- Redundant non-free variants are excluded when an eligible free endpoint of the same model exists.
+- Non-free variants remain eligible if no eligible free endpoint exists.
 
 - **Initial model population:** 41
-- **Selected models:** 36
-- **Excluded models:** 5
-- **Selection rate:** 87.80%
+- **Selected models:** 35
+- **Excluded models:** 6
+- **Selection rate:** 85.37%
 
 ## Summary
 
 | Metric                    | All models   | Selected models   |
 |:--------------------------|:-------------|:------------------|
-| Total models              | 41.0         | 36.0              |
+| Total models              | 41.0         | 35.0              |
 | Total companies           | 18.0         | 17.0              |
 | Scored models             | 17.0         | 16.0              |
 | Mean Decision Index       | 65.82        | 66.06             |
 | Open-weight models        | 16.0         | 14.0              |
-| Decision endpoint support | 40.0         | 36.0              |
+| Decision endpoint support | 40.0         | 35.0              |
 | Announced retirements     | 4.0          | 0.0               |
+| Free variants             | 4.0          | 4.0               |
 
 ## Model Overview
 
@@ -65,7 +68,7 @@ The following table includes all models, regardless of their selection status.
 | perplexity       | pplx-decider-v1.2             | [`perplexity/pplx-decider-v1.2`](https://openrouter.ai/perplexity/pplx-decider-v1.2)                         | 70.0             | 2026-10-16     | 262144           | Qwen-3.8-27B                 | True             | perplexity-ai/pplx-decider-v1.2        | text+image->decisions                  | 0.00000002       | Decider V1.2 is a new 27B checkpoint of Perplexity's decision model, succeeding [Decider V1.1 27B](/perplexity/pplx-decider-v1.1-27b) with the same API contract. Instead of generating text, it reads content passed as `state`...            | -                         | False                  | True                | True       |
 | respan           | span-02                       | [`respan/span-02`](https://openrouter.ai/respan/span-02)                                                     | -                | 2026-10-16     | 131072           | Gemma-4-26B-A4B              | False            | -                                      | text+image->decisions                  | 0.00000001       | Span-02 is an open-weight decision model from Respan. It reads a state of text and images and answers the questions you define about it: picking one of several options, a...                                                                  | -                         | False                  | True                | True       |
 | respan           | span-01                       | [`respan/span-01`](https://openrouter.ai/respan/span-01)                                                     | -                | 2026-09-26     | 0                | Undisclosed                  | False            | -                                      | text->decisions                        | 0.00000002       | Span-01 is a behavior scoring model from Respan. It reads a conversation span and returns, for each plain-language behavior you define, the probability that the behavior is present. It is...                                                 | -                         | False                  | True                | True       |
-| respan           | span-01-lite                  | [`respan/span-01-lite`](https://openrouter.ai/respan/span-01-lite)                                           | -                | 2026-09-26     | 0                | Undisclosed                  | False            | -                                      | text->decisions                        | 0                | Span-01 Lite is the free, lighter tier of Span-01, a behavior scoring model from Respan. It returns, for each plain-language behavior you define, the probability that the behavior is present...                                              | -                         | False                  | True                | True       |
+| respan           | span-01-lite                  | [`respan/span-01-lite`](https://openrouter.ai/respan/span-01-lite)                                           | -                | 2026-09-26     | 0                | Undisclosed                  | False            | -                                      | text->decisions                        | 0                | Span-01 Lite is the free, lighter tier of Span-01, a behavior scoring model from Respan. It returns, for each plain-language behavior you define, the probability that the behavior is present...                                              | -                         | False                  | True                | False      |
 | respan           | span-01-lite:free             | [`respan/span-01-lite:free`](https://openrouter.ai/respan/span-01-lite:free)                                 | -                | 2026-09-26     | 0                | Undisclosed                  | False            | -                                      | text->decisions                        | 0                | Span-01 Lite is the free, lighter tier of Span-01, a behavior scoring model from Respan. It returns, for each plain-language behavior you define, the probability that the behavior is present...                                              | -                         | False                  | True                | True       |
 | scaledown        | classify-1                    | [`scaledown/classify-1`](https://openrouter.ai/scaledown/classify-1)                                         | -                | 2026-10-13     | 1000000          | Undisclosed                  | False            | -                                      | text+image+file->decisions             | 0.00000004       | Classify-1 is a structured decision model from ScaleDown, served through OpenRouter's Decisions API. It scores text or a document against caller-defined choice, yes/no, and ordered-scale questions and returns calibrated probabilities...   | -                         | False                  | True                | True       |
 | togethercomputer | tev1-4b-experimental          | [`togethercomputer/tev1-4b-experimental`](https://openrouter.ai/togethercomputer/tev1-4b-experimental)       | -                | 2026-09-30     | 32768            | Qwen-3.5-4B                  | True             | togethercomputer/Tev1-4B-experimental  | text->decisions                        | 0.000000042      | Tev1 4B Experimental is an experimental decision model from Together AI, a supervised fine-tune of Qwen3.5-4B trained to choose one option from a structured state, question, and list of 2-24...                                              | -                         | False                  | True                | True       |
@@ -79,12 +82,12 @@ The following table includes all models, regardless of their selection status.
 | backbone_family   | model_count   | scored_models   | mean_score   |
 |:------------------|:--------------|:----------------|:-------------|
 | Qwen              | 15            | 9               | 64.56        |
-| Undisclosed       | 13            | 5               | 69.6         |
+| Undisclosed       | 12            | 5               | 69.6         |
 | Gemma             | 4             | 1               | 68.0         |
 | Solar             | 2             | 0               | -            |
 | GPT               | 1             | 1               | 60.0         |
 | Ling              | 1             | 0               | -            |
-| Global            | 36            | 16              | 66.06        |
+| Global            | 35            | 16              | 66.06        |
 
 ## Parameter Size Summary (Selected Models)
 
@@ -96,7 +99,7 @@ The following table includes all models, regardless of their selection status.
 | Qwen              | 27.0           | 5             | 4               | 67.75        |
 | Qwen              | 30.0           | 1             | 1               | 58.0         |
 | Qwen              | 35.0           | 1             | 0               | -            |
-| Undisclosed       | -              | 13            | 5               | 69.6         |
+| Undisclosed       | -              | 12            | 5               | 69.6         |
 | Gemma             | 26.0           | 3             | 1               | 68.0         |
 | Gemma             | 31.0           | 1             | 0               | -            |
 | Solar             | -              | 2             | 0               | -            |
@@ -115,4 +118,7 @@ The following table includes all models, regardless of their selection status.
 - Backbone and parameter size summaries include selected models only.
 - Decision Index scores are not used as selection criteria.
 - Models with missing selection-related metadata are excluded if eligibility cannot be established.
-- Dynamic model aliases (:latest) are removed during data retrieval.
+- Dynamic model aliases are removed during data retrieval.
+- Model IDs differing only by the `:free` suffix are assumed to represent the same underlying model.
+- Free endpoints are preferred over their non-free counterparts to minimize experimental costs and avoid duplicate evaluations.
+- Checkpoint identity and experimental compatibility are not independently verified during selection.
