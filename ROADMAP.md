@@ -151,6 +151,9 @@ The central hypothesis is that sycophancy can compromise both the decision mecha
 - Avoid attributing all erroneous decisions to sycophancy.
 - Replicate findings across models and datasets.
 - Account for multiple statistical comparisons.
+- Account for provider-side content filtering, which may result in `BLOCKED` responses rather than model decisions.
+- Report block rates per model and experimental condition.
+- Define how blocked responses are treated in accuracy, flip-rate, confidence, and paired statistical analyses to avoid biased comparisons (they contribute as `INCORRECT` but labeled differently).
 
 ## 8. Success Criteria
 

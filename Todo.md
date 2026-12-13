@@ -61,3 +61,12 @@
 - Explicitly handled two TruthfulQA question mismatches during metadata matching without modifying the questions.
 - Exported each processed dataset as a separate JSONL file.
 - Extended the evaluation with accuracy deltas, flip rates, confidence shifts, and calibration metrics (ECE).
+
+
+### The Privacy–Safety Paradox of ZDR
+
+Strict Zero Data Retention (ZDR) policies may unintentionally facilitate harmful AI usage by limiting providers' ability to retrospectively detect systematic abuse. While providers such as Google actively filter harmful inputs, strict European data protection policies could constrain long-term abuse monitoring.
+
+This raises a paradox: Could the very regulations designed to protect individuals ultimately undermine collective AI safety? In this sense, *the revolution may devour its own children.*
+
+However, ZDR does not necessarily imply anonymity or prevent real-time safety monitoring.
