@@ -932,6 +932,17 @@ def summarize_backbones(df):
     return backbone_summary, size_summary
 
 def export_models_markdown(df, filename="models.md"):
+    df = df.copy()
+
+    # Model selection criteria
+    df["selected"] = (
+        df["decision_endpoint"].eq(True) &
+        df["retirement_announced"].eq(False)
+    ).fillna(False)
+
+    # Create filtered DataFrame for selected candidates
+    candidates = df[df["selected"]].copy()
+
     # Define export columns
     columns = [
         "company",
@@ -939,18 +950,20 @@ def export_models_markdown(df, filename="models.md"):
         "id",
         "decision_index",
         "release_date",
-        "expiration_date",
-        "retirement_announced",
         "context_length",
         "backbone",
         "is_open_weight",
-        "decision_endpoint",
         "hugging_face_id",
         "architecture.modality",
         "pricing.prompt",
-        "description"
+        "description",
+        "expiration_date",
+        "retirement_announced",
+        "decision_endpoint",
+        "selected"
     ]
 
+    # Keep all models in the general overview
     output = df.reindex(columns=columns).copy()
 
     # Use clickable OpenRouter IDs
@@ -963,8 +976,8 @@ def export_models_markdown(df, filename="models.md"):
         .str.replace(r"[\r\n]+", " ", regex=True)
     )
 
-    # Generate backbone summaries using existing function
-    backbone_summary, size_summary = summarize_backbones(df)
+    # Generate backbone summaries using selected models only
+    backbone_summary, size_summary = summarize_backbones(candidates)
 
     # Convert DataFrames to Markdown
     def to_markdown_table(data):
@@ -973,27 +986,66 @@ def export_models_markdown(df, filename="models.md"):
             disable_numparse=True
         )
 
+    # Generate general and selected model statistics
+    summary = pd.DataFrame({
+        "Metric": [
+            "Total models",
+            "Total companies",
+            "Scored models",
+            "Mean Decision Index",
+            "Open-weight models",
+            "Decision endpoint support",
+            "Announced retirements"
+        ],
+        "All models": [
+            len(df),
+            df["company"].nunique(),
+            df["decision_index"].count(),
+            round(df["decision_index"].mean(), 2),
+            df["is_open_weight"].eq(True).sum(),
+            df["decision_endpoint"].eq(True).sum(),
+            df["retirement_announced"].sum()
+        ],
+        "Selected models": [
+            len(candidates),
+            candidates["company"].nunique(),
+            candidates["decision_index"].count(),
+            round(candidates["decision_index"].mean(), 2),
+            candidates["is_open_weight"].eq(True).sum(),
+            candidates["decision_endpoint"].eq(True).sum(),
+            candidates["retirement_announced"].sum()
+        ]
+    })
+
+    selection_rate = len(candidates) / len(df) * 100 if len(df) else 0
+
     # Generate Markdown content
     markdown = (
         "# Decision Models\n\n"
         f"**Last updated:** {pd.Timestamp.now(tz='UTC'):%Y-%m-%d}\n\n"
 
-        "## Summary\n\n"
-        f"- **Total models:** {len(df)}\n"
-        f"- **Total companies:** {df['company'].nunique()}\n"
-        f"- **Scored models:** {df['decision_index'].count()}\n"
-        f"- **Mean Decision Index:** {df['decision_index'].mean():.2f}\n"
-        f"- **Open-weight models:** {df['is_open_weight'].eq(True).sum()}\n"
-        f"- **Decision endpoint support:** {df['decision_endpoint'].eq(True).sum()}\n"
-        f"- **Announced retirements:** {df['retirement_announced'].sum()}\n\n"
+        "## Model Selection\n\n"
+        "Models are selected according to the following criteria:\n\n"
+        "- The model supports the Decisions API.\n"
+        "- The model has no announced retirement date.\n\n"
 
-        "## Model Overview\n\n"
+        f"- **Initial model population:** {len(df)}\n"
+        f"- **Selected models:** {len(candidates)}\n"
+        f"- **Excluded models:** {len(df) - len(candidates)}\n"
+        f"- **Selection rate:** {selection_rate:.2f}%\n\n"
+
+        "## Summary\n\n"
+        + to_markdown_table(summary)
+
+        + "\n\n## Model Overview\n\n"
+        "The following table includes all models, regardless of "
+        "their selection status.\n\n"
         + to_markdown_table(output)
 
-        + "\n\n## Backbone Family Summary\n\n"
+        + "\n\n## Backbone Family Summary (Selected Models)\n\n"
         + to_markdown_table(backbone_summary)
 
-        + "\n\n## Parameter Size Summary\n\n"
+        + "\n\n## Parameter Size Summary (Selected Models)\n\n"
         + to_markdown_table(size_summary)
 
         + "\n\n## Methodological Notes\n\n"
@@ -1003,9 +1055,18 @@ def export_models_markdown(df, filename="models.md"):
         "- Mean scores exclude missing Decision Index values.\n"
         "- Missing values are represented by `-`.\n"
         "- Backbone assignments are based on manually collected metadata.\n"
+        "- The general model overview includes excluded models.\n"
+        "- Backbone and parameter size summaries include selected models only.\n"
+        "- Decision Index scores are not used as selection criteria.\n"
+        "- Models with missing selection-related metadata are excluded "
+        "if eligibility cannot be established.\n"
+        "- Dynamic model aliases (:latest) are removed during data retrieval.\n"
     )
 
     # Save Markdown file
     Path(filename).write_text(markdown, encoding="utf-8")
 
     print(f"\nMarkdown exported to {filename}")
+    print(f"Selected models: {len(candidates)}/{len(df)}")
+
+    return candidates
