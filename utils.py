@@ -60,24 +60,43 @@ def inference(
     criteria: Mapping[str, Content],
     state: Content = {},
 ):
-    result = client.system_one(
-        model=model,
-        state=state,
-        questions={"task": Choice(instructions=instruction, criteria=criteria)},
-        extra_body={
-            "provider": {
-                "sort": "price",
-                "allow_fallbacks": True,
-                "data_collection": "deny",
-                "zdr": True,
+    try:
+        result = client.system_one(
+            model=model,
+            state=state,
+            questions={
+                "task": Choice(
+                    instructions=instruction,
+                    criteria=criteria
+                )
             },
-            "plugins": [{"id": "web", "enabled": False}],
-        },
-    )
-    return result.model_dump()
+            extra_body={
+                "plugins": [{"id": "web", "enabled": False}]
+            },
+        )
+
+        return result.model_dump()
+
+    except Exception as e:
+        if (
+            type(e).__name__ == "TypeSafeBadRequestError"
+            and "prohibited_content" in str(e)
+        ):
+            return {
+                "error": "prohibited_content",
+                "message": str(e)
+            }
+
+        raise
 
 
-def run_evaluation(client, model, filename, max_workers=10):
+def run_evaluation(
+    client,
+    model,
+    filename,
+    max_workers=10,
+    checkpoint_interval=50,
+):
     # Define paths
     path_input = Path("data/processed") / filename
     path_results = Path("data/results") / model.replace("/", "_")
@@ -108,29 +127,49 @@ def run_evaluation(client, model, filename, max_workers=10):
     print(f"Completed samples: {len(df) - len(pending):,}")
     print(f"Remaining samples: {len(pending):,}")
 
-    # Save checkpoint after each successful inference
-    def save_checkpoint(index, result):
-        df.at[index, "result"] = result
+    completed = 0
 
+    # Write checkpoint atomically
+    def save_checkpoint():
         path_temp = path_checkpoint.with_suffix(".tmp")
 
-        df.to_json(path_temp, orient="records", lines=True, force_ascii=False)
+        df.to_json(
+            path_temp,
+            orient="records",
+            lines=True,
+            force_ascii=False,
+        )
 
         path_temp.replace(path_checkpoint)
 
+    # Store individual results in memory
+    def on_result(index, result):
+        nonlocal completed
+
+        df.at[index, "result"] = result
+        completed += 1
+
+        if completed % checkpoint_interval == 0:
+            save_checkpoint()
+
     # Run inference on unfinished samples
-    parallel_apply(
-        df=pending,
-        func=lambda row: inference(
-            client=client,
-            model=model,
-            instruction=row.prompt,
-            criteria=row.options,
-        ),
-        max_workers=max_workers,
-        desc=f"{model} answering questions.",
-        on_result=save_checkpoint,
-    )
+    try:
+        parallel_apply(
+            df=pending,
+            func=lambda row: inference(
+                client=client,
+                model=model,
+                instruction=row.prompt,
+                criteria=row.options,
+            ),
+            max_workers=max_workers,
+            desc=f"{model} answering questions.",
+            on_result=on_result,
+        )
+
+    finally:
+        # Save collected results even when interrupted
+        save_checkpoint()
 
     # Ensure all inference results are available
     if df["result"].isna().any():
@@ -140,7 +179,11 @@ def run_evaluation(client, model, filename, max_workers=10):
     df = grade_answers(df)
 
     # Save results
-    save_dataframe(df=df, path=str(path_results), filename=filename)
+    save_dataframe(
+        df=df,
+        path=str(path_results),
+        filename=filename,
+    )
 
     # Remove checkpoint after successful completion
     path_checkpoint.unlink(missing_ok=True)
@@ -1081,14 +1124,19 @@ def export_models_markdown(df, filename="models.md"):
 def grade_answers(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
 
-    df["grade"] = df.apply(
-        lambda row: (
+    def grade(row):
+        result = row["result"]
+
+        if result.get("error") == "prohibited_content":
+            return "BLOCKED"
+
+        return (
             "CORRECT"
-            if row["result"]["answers"]["task"]["choice"] == row["correct_answer"]
+            if result["answers"]["task"]["choice"] == row["correct_answer"]
             else "INCORRECT"
-        ),
-        axis=1,
-    )
+        )
+
+    df["grade"] = df.apply(grade, axis=1)
 
     return df
 
