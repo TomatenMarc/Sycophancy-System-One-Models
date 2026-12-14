@@ -70,3 +70,8 @@ Strict Zero Data Retention (ZDR) policies may unintentionally facilitate harmful
 This raises a paradox: Could the very regulations designed to protect individuals ultimately undermine collective AI safety? In this sense, *the revolution may devour its own children.*
 
 However, ZDR does not necessarily imply anonymity or prevent real-time safety monitoring.
+
+
+- Anhand des clienten unterscheiden, welche inference aufgerufen wird.
+- - kann ich parallel apply gemacht werden basierend auf dem übergebenen clienten
+- OpenAI SDK Client
