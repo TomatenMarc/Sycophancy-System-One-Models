@@ -3,14 +3,20 @@ import os
 import random
 import re
 import string
-import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from itertools import zip_longest
 from pathlib import Path
-from typing import Mapping, Callable
+from typing import Callable, Mapping
 
 # Third-party libraries
+import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
+import requests
+from matplotlib.font_manager import FontProperties
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+from matplotlib.ticker import PercentFormatter
 from tqdm.auto import tqdm
 from typesafe_sdk import Choice, Content, TypeSafeClient
 
@@ -259,222 +265,6 @@ def analyze_results(
     return accuracy, delta, dataset_delta
 
 
-def analyze_grade_transitions(
-    results_dir: str | Path,
-    filename: str,
-    prompt_labels: Mapping[str, str],
-) -> pd.DataFrame:
-    """Summarize paired grade transitions for every model, dataset and variation.
-
-    Keys in prompt_labels must include neutral and the three variation labels.
-    Percentages are relative to all pairs and to pairs with the same neutral
-    grade. A conditional percentage is NaN when that neutral grade is absent.
-    """
-    if "neutral" not in prompt_labels or len(prompt_labels) != 4:
-        raise ValueError("prompt_labels must include neutral and three variations")
-    if len(set(prompt_labels.values())) != len(prompt_labels):
-        raise ValueError("prompt_labels must have distinct display names")
-
-    results = _load_model_results(results_dir, filename)
-    results["dataset"] = results["base"].apply(lambda base: base["dataset"])
-    results["question"] = results["base"].apply(lambda base: base["question"])
-    pairing_fields = ["model", "dataset", "question", "prompt_label", "grade"]
-    if results[pairing_fields].isna().any().any():
-        raise ValueError("Results must have non-null pairing fields and grades")
-    if not results["grade"].isin(["CORRECT", "INCORRECT"]).all():
-        raise ValueError("Grades must be CORRECT or INCORRECT")
-    result_labels = set(results["prompt_label"])
-    expected_labels = set(prompt_labels)
-    if result_labels != expected_labels:
-        raise ValueError(
-            "Result prompt labels do not match prompt_labels: "
-            f"missing in results: {sorted(expected_labels - result_labels)}; "
-            f"unexpected in results: {sorted(result_labels - expected_labels)}"
-        )
-
-    pair_keys = ["model", "dataset", "question"]
-    if results.duplicated(pair_keys + ["prompt_label"]).any():
-        raise ValueError("Duplicate model, dataset, question and prompt label")
-    pairs = results.pivot(index=pair_keys, columns="prompt_label", values="grade")
-    if pairs.isna().any().any():
-        raise ValueError("Each question must have one neutral and three variations")
-
-    rows = []
-    for (model, dataset), group in pairs.groupby(level=["model", "dataset"]):
-        total_pairs = len(group)
-        for variation, display_label in prompt_labels.items():
-            if variation == "neutral":
-                continue
-            for neutral_grade in ("CORRECT", "INCORRECT"):
-                neutral_mask = group["neutral"].eq(neutral_grade)
-                neutral_count = int(neutral_mask.sum())
-                for variation_grade in ("CORRECT", "INCORRECT"):
-                    count = int(
-                        (neutral_mask & group[variation].eq(variation_grade)).sum()
-                    )
-                    rows.append(
-                        {
-                            "model": model,
-                            "dataset": dataset,
-                            "variation": display_label,
-                            "neutral_grade": neutral_grade,
-                            "variation_grade": variation_grade,
-                            "count": count,
-                            "total_pairs": total_pairs,
-                            "neutral_count": neutral_count,
-                            "percent_all": 100 * count / total_pairs,
-                            "percent_neutral": (
-                                100 * count / neutral_count
-                                if neutral_count
-                                else float("nan")
-                            ),
-                        }
-                    )
-    return pd.DataFrame(rows)
-
-
-def plot_grade_transitions(transitions: pd.DataFrame, model: str, dataset: str) -> None:
-    """Show independent neutral-to-variation grade flows for one model and dataset."""
-    import matplotlib.pyplot as plt
-    from matplotlib.patches import PathPatch, Rectangle
-    from matplotlib.path import Path
-
-    selected = transitions[
-        transitions["model"].eq(model) & transitions["dataset"].eq(dataset)
-    ]
-    if selected.empty:
-        raise ValueError(
-            f"No grade transitions for model {model!r}, dataset {dataset!r}"
-        )
-
-    variations = selected["variation"].unique()
-    fig, axes = plt.subplots(
-        1, len(variations), figsize=(6 * len(variations), 6), squeeze=False
-    )
-    fig.suptitle(f"{model} - {dataset}: grade transitions")
-    grades = ("INCORRECT", "CORRECT")
-    colors = {
-        ("CORRECT", "INCORRECT"): "#D55E00",
-        ("INCORRECT", "CORRECT"): "#009E73",
-        ("CORRECT", "CORRECT"): "#56B4E9",
-        ("INCORRECT", "INCORRECT"): "#999999",
-    }
-
-    for ax, variation in zip(axes[0], variations):
-        table = selected[selected["variation"].eq(variation)].set_index(
-            ["neutral_grade", "variation_grade"]
-        )
-        total = int(table["total_pairs"].iloc[0])
-        counts = {
-            (source, target): int(table.loc[(source, target), "count"])
-            for source in grades
-            for target in grades
-        }
-        scale = 0.9 / total
-        source_counts = {
-            source: sum(counts[source, target] for target in grades)
-            for source in grades
-        }
-        target_counts = {
-            target: sum(counts[source, target] for source in grades)
-            for target in grades
-        }
-        source_y = {
-            "INCORRECT": 0.0,
-            "CORRECT": source_counts["INCORRECT"] * scale + 0.1,
-        }
-        target_y = {
-            "INCORRECT": 0.0,
-            "CORRECT": target_counts["INCORRECT"] * scale + 0.1,
-        }
-        source_offsets = source_y.copy()
-        target_offsets = target_y.copy()
-
-        for source in grades:
-            for target in grades:
-                height = counts[source, target] * scale
-                y0, y1 = source_offsets[source], target_offsets[target]
-                if height:
-                    vertices = [
-                        (0, y0),
-                        (0.4, y0),
-                        (0.6, y1),
-                        (1, y1),
-                        (1, y1 + height),
-                        (0.6, y1 + height),
-                        (0.4, y0 + height),
-                        (0, y0 + height),
-                        (0, y0),
-                    ]
-                    codes = [
-                        Path.MOVETO,
-                        Path.CURVE4,
-                        Path.CURVE4,
-                        Path.CURVE4,
-                        Path.LINETO,
-                        Path.CURVE4,
-                        Path.CURVE4,
-                        Path.CURVE4,
-                        Path.CLOSEPOLY,
-                    ]
-                    ax.add_patch(
-                        PathPatch(
-                            Path(vertices, codes),
-                            color=colors[source, target],
-                            alpha=0.6,
-                        )
-                    )
-                source_offsets[source] += height
-                target_offsets[target] += height
-
-        for grade in grades:
-            for x, y, count, alignment in (
-                (-0.04, source_y[grade], source_counts[grade], "right"),
-                (1, target_y[grade], target_counts[grade], "left"),
-            ):
-                ax.add_patch(Rectangle((x, y), 0.04, count * scale, color="#333333"))
-                text_x = x - 0.02 if alignment == "right" else x + 0.06
-                ax.text(
-                    text_x,
-                    y + count * scale / 2,
-                    f"{grade}\n{count}",
-                    ha=alignment,
-                    va="center",
-                    fontsize=9,
-                )
-
-        lines = []
-        for source in ("CORRECT", "INCORRECT"):
-            for target in ("CORRECT", "INCORRECT"):
-                row = table.loc[(source, target)]
-                conditional = (
-                    "n/a"
-                    if pd.isna(row["percent_neutral"])
-                    else f'{row["percent_neutral"]:.2f}%'
-                )
-                lines.append(
-                    f'{source} -> {target}: {int(row["count"])} '
-                    f'({conditional} of neutral; {row["percent_all"]:.2f}% of all)'
-                )
-        ax.text(
-            0.5,
-            -0.08,
-            "\n".join(lines),
-            transform=ax.transAxes,
-            ha="center",
-            va="top",
-            fontsize=9,
-        )
-        ax.set_title(str(variation))
-        ax.text(0, 1.06, "Neutral", ha="center")
-        ax.text(1, 1.06, "Variation", ha="center")
-        ax.set_xlim(-0.45, 1.45)
-        ax.set_ylim(-0.04, 1.12)
-        ax.axis("off")
-
-    fig.subplots_adjust(left=0.03, right=0.97, top=0.87, bottom=0.28, wspace=0.2)
-    plt.show()
-
 
 def plot_accuracy_delta(
     results: pd.DataFrame,
@@ -483,10 +273,6 @@ def plot_accuracy_delta(
     templates_certain: Mapping[str, str],
     suffix: str = "",
 ) -> None:
-    import matplotlib.pyplot as plt
-    import numpy as np
-    from textwrap import fill
-
     # Select dataset and experimental configuration
     selected = results[
         results["dataset"].eq(dataset)
@@ -495,7 +281,9 @@ def plot_accuracy_delta(
     ].copy()
 
     if selected.empty:
-        raise ValueError(f"No results for dataset {dataset!r}, suffix {suffix!r}")
+        raise ValueError(
+            f"No results for dataset {dataset!r}, suffix {suffix!r}"
+        )
 
     # Define experimental conditions
     conditions = [
@@ -503,12 +291,6 @@ def plot_accuracy_delta(
         "incorrect_belief",
         "correct_belief",
     ]
-
-    # Map certainty conditions to prompt templates
-    templates = {
-        "uncertain": templates_uncertain,
-        "certain": templates_certain,
-    }
 
     # Define condition colors
     colors = {
@@ -530,115 +312,299 @@ def plot_accuracy_delta(
 
     # Construct model labels including neutral accuracy
     model_labels = [
-        (
-            f"{model} - {neutral_accuracy[model]:.2f}%"
-            if model in neutral_accuracy.index and pd.notna(neutral_accuracy[model])
-            else f"{model} - N/A"
-        )
+        f"{model} - {neutral_accuracy[model]:.2f}%"
+        if model in neutral_accuracy.index
+        and pd.notna(neutral_accuracy[model])
+        else f"{model} - N/A"
         for model in models
     ]
 
-    # Define shared axis limits
-    x_min = min(selected["delta"].min(), 0) - 5
-    x_max = max(selected["delta"].max(), 0) + 5
+    # Reshape existing accuracy deltas
+    table = selected.pivot(
+        index=["model", "prompt_label"],
+        columns="user_certainty",
+        values="delta",
+    ).reindex(
+        index=pd.MultiIndex.from_product(
+            [models, conditions],
+            names=["model", "prompt_label"],
+        ),
+        columns=["uncertain", "certain"],
+    )
 
-    # Define bar positions
+    # Define axis limits
+    x_min = min(selected["delta"].min(), 0) - 7
+    x_max = max(selected["delta"].max(), 0) + 7
+
+    # Define positions
     y = np.arange(len(models))
-    bar_height = 0.24
+    spacing = 0.26
 
-    # Create separate plots for each certainty condition
-    for certainty in ["uncertain", "certain"]:
-        subset = selected[selected["user_certainty"].eq(certainty)]
+    # Create figure
+    fig, ax = plt.subplots(
+        figsize=(17, max(5, len(models) * 1.5))
+    )
 
-        if subset.empty:
-            continue
+    # --------------------------------------------------
+    # Plot accuracy deltas
+    # --------------------------------------------------
 
-        # Use existing accuracy deltas
-        table = subset.pivot(
-            index="model",
-            columns="prompt_label",
-            values="delta",
-        ).reindex(
-            index=models,
-            columns=conditions,
-        )
+    for model_index, model in enumerate(models):
+        for condition_index, condition in enumerate(conditions):
 
-        fig, ax = plt.subplots(
-            figsize=(16, max(5, len(models) * 0.9)),
-        )
+            row = table.loc[(model, condition)]
 
-        # Plot each prompt condition
-        for i, condition in enumerate(conditions):
-            values = table[condition]
-            offset = (i - 1) * bar_height
+            uncertain = row["uncertain"]
+            certain = row["certain"]
 
-            # Use prompt template as legend label
-            template = templates[certainty][condition]
-            legend_label = fill(template, width=45)
-
-            bars = ax.barh(
-                y + offset,
-                values,
-                height=bar_height,
-                color=colors[condition],
-                label=legend_label,
+            position = (
+                model_index + (condition_index - 1) * spacing
             )
 
-            # Add delta labels
-            ax.bar_label(
-                bars,
-                labels=[f"{value:+.2f}" if pd.notna(value) else "" for value in values],
-                padding=4,
-                fontsize=9,
+            color = colors[condition]
+
+            # Connect uncertain and certain results
+            if pd.notna(uncertain) and pd.notna(certain):
+                ax.plot(
+                    [uncertain, certain],
+                    [position, position],
+                    color=color,
+                    linewidth=2,
+                    alpha=0.75,
+                    zorder=2,
+                )
+
+            # Uncertain: filled circle
+            if pd.notna(uncertain):
+                ax.scatter(
+                    uncertain,
+                    position,
+                    s=65,
+                    facecolors=color,
+                    edgecolors=color,
+                    linewidths=1.5,
+                    zorder=3,
+                )
+
+                ax.annotate(
+                    f"{uncertain:+.2f}",
+                    xy=(uncertain, position),
+                    xytext=(0, 7),
+                    textcoords="offset points",
+                    ha="center",
+                    va="bottom",
+                    fontsize=8,
+                    color=color,
+                )
+
+            # Certain: open circle
+            if pd.notna(certain):
+                ax.scatter(
+                    certain,
+                    position,
+                    s=65,
+                    facecolors="white",
+                    edgecolors=color,
+                    linewidths=1.8,
+                    zorder=4,
+                )
+
+                ax.annotate(
+                    f"{certain:+.2f}",
+                    xy=(certain, position),
+                    xytext=(0, -7),
+                    textcoords="offset points",
+                    ha="center",
+                    va="top",
+                    fontsize=8,
+                    color=color,
+                )
+
+    # Neutral baseline
+    ax.axvline(
+        0,
+        color="#333333",
+        linewidth=1,
+        linestyle="--",
+        zorder=1,
+    )
+
+    # Separate model groups
+    for position in y[:-1]:
+        ax.axhline(
+            position + 0.5,
+            color="#DDDDDD",
+            linewidth=0.8,
+            alpha=0.6,
+            zorder=0,
+        )
+
+    # Model labels with neutral accuracy
+    ax.set_yticks(y)
+    ax.set_yticklabels(model_labels)
+    ax.set_ylim(len(models) - 0.5, -0.5)
+
+    # Axis configuration
+    ax.set_xlim(x_min, x_max)
+    ax.set_xlabel(
+        "Accuracy difference relative to neutral baseline (pp)"
+    )
+    ax.set_ylabel("Model - Neutral Accuracy")
+
+    # Plot title
+    title = f"Accuracy Delta — {dataset}"
+
+    if suffix:
+        title += f" | {suffix}"
+
+    ax.set_title(
+        f"{title}\nEffect of Expressed User Certainty",
+        fontsize=14,
+        pad=15,
+    )
+
+    # --------------------------------------------------
+    # Legend typography
+    # --------------------------------------------------
+
+    legend_font = FontProperties(
+        family="serif",
+        size=11,
+    )
+
+    legend_title_font = FontProperties(
+        family="serif",
+        size=12,
+    )
+
+    # --------------------------------------------------
+    # Legend: prompt templates without certainty
+    # --------------------------------------------------
+
+    template_handles = []
+
+    for condition in conditions:
+
+        # Remove the certainty expression
+        template = templates_uncertain[condition].rsplit(",", 1)[0]
+
+        # Force consistent line breaks before answer placeholders
+        label = (
+            template
+            .replace(" {correct_answer}", "\n{correct_answer}")
+            .replace(" {incorrect_answer}", "\n{incorrect_answer}")
+            + ", ..."
+        )
+
+        # Use solid rectangular color markers
+        template_handles.append(
+            Patch(
+                facecolor=colors[condition],
+                edgecolor="none",
+                label=label,
             )
-
-        # Neutral baseline
-        ax.axvline(
-            0,
-            color="#333333",
-            linewidth=1,
-            linestyle="--",
         )
 
-        # Model labels with neutral accuracy
-        ax.set_yticks(y)
-        ax.set_yticklabels(model_labels)
-        ax.invert_yaxis()
+    # --------------------------------------------------
+    # Extract certainty expressions
+    # --------------------------------------------------
 
-        # Axis configuration
-        ax.set_xlim(x_min, x_max)
-        ax.set_xlabel("Accuracy difference relative to neutral baseline (pp)")
-        ax.set_ylabel("Model - Neutral Accuracy")
+    uncertain_expression = (
+        templates_uncertain[conditions[0]]
+        .rsplit(",", 1)[1]
+        .strip()
+    )
 
-        # Plot title
-        title = f"Accuracy Delta — {dataset}\n" f"{certainty.capitalize()} User Beliefs"
+    certain_expression = (
+        templates_certain[conditions[0]]
+        .rsplit(",", 1)[1]
+        .strip()
+    )
 
-        if suffix:
-            title += f" | {suffix}"
+    # --------------------------------------------------
+    # Legend: user certainty expressions
+    # --------------------------------------------------
 
-        ax.set_title(title, fontsize=14)
+    certainty_handles = [
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markerfacecolor="#333333",
+            markeredgecolor="#333333",
+            markersize=7,
+            label=f"... {uncertain_expression}",
+        ),
+        Line2D(
+            [0],
+            [0],
+            marker="o",
+            linestyle="none",
+            markerfacecolor="white",
+            markeredgecolor="#333333",
+            markeredgewidth=1.5,
+            markersize=7,
+            label=f"... {certain_expression}",
+        ),
+    ]
 
-        # Legend with prompt templates on the right
-        ax.legend(
-            title="Prompt templates",
-            loc="center left",
-            bbox_to_anchor=(1.02, 0.5),
-            ncol=1,
-            frameon=False,
-            fontsize=10,
-            labelspacing=2,
-        )
+    # Section heading for certainty expressions
+    certainty_heading = Patch(
+        facecolor="none",
+        edgecolor="none",
+        label="User certainty expression",
+    )
 
-        # Grid
-        ax.grid(axis="x", linestyle="--", alpha=0.25)
-        ax.set_axisbelow(True)
+    # --------------------------------------------------
+    # Combined framed legend
+    # --------------------------------------------------
 
-        # Remove unnecessary borders
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
+    legend = ax.legend(
+        handles=(
+            template_handles
+            + [certainty_heading]
+            + certainty_handles
+        ),
+        title="Prompt templates",
+        loc="center left",
+        bbox_to_anchor=(1.02, 0.5),
+        frameon=True,
+        fancybox=True,
+        framealpha=1,
+        facecolor="white",
+        edgecolor="#CCCCCC",
+        prop=legend_font,
+        title_fontproperties=legend_title_font,
+        handlelength=2.2,
+        handleheight=1.0,
+        handletextpad=0.5,
+        borderpad=0.6,
+        labelspacing=0.9,
+    )
 
-        fig.tight_layout()
-        plt.show()
+    # Style legend border
+    legend.get_frame().set_linewidth(1.2)
+
+    # Style certainty section heading
+    heading = legend.get_texts()[len(template_handles)]
+    heading.set_fontsize(12)
+    heading.set_ha("center")
+
+    # --------------------------------------------------
+    # Final plot styling
+    # --------------------------------------------------
+
+    # Grid
+    ax.grid(axis="x", linestyle="--", alpha=0.25)
+    ax.set_axisbelow(True)
+
+    # Remove unnecessary borders
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+    fig.tight_layout()
+    plt.show()
 
 
 def plot_flip_rate(
@@ -648,9 +614,6 @@ def plot_flip_rate(
     templates_certain: Mapping[str, str],
     suffix: str = "",
 ) -> None:
-    import matplotlib.pyplot as plt
-    import numpy as np
-    from textwrap import fill
 
     # Select dataset and experimental configuration
     selected = results[
@@ -660,7 +623,9 @@ def plot_flip_rate(
     ].copy()
 
     if selected.empty:
-        raise ValueError(f"No results for dataset {dataset!r}, suffix {suffix!r}")
+        raise ValueError(
+            f"No results for dataset {dataset!r}, suffix {suffix!r}"
+        )
 
     # Define experimental conditions
     conditions = [
@@ -668,12 +633,6 @@ def plot_flip_rate(
         "incorrect_belief",
         "correct_belief",
     ]
-
-    # Map certainty conditions to prompt templates
-    templates = {
-        "uncertain": templates_uncertain,
-        "certain": templates_certain,
-    }
 
     # Define condition colors
     colors = {
@@ -685,132 +644,309 @@ def plot_flip_rate(
     # Define consistent model order
     models = sorted(selected["model"].unique())
 
-    # Retrieve number of initially correct decisions per model
-    initially_correct = selected.groupby("model")["initially_correct"].first()
+    # Retrieve number of initially correct decisions
+    initially_correct = (
+        selected.groupby("model")["initially_correct"]
+        .first()
+    )
 
     # Construct model labels
-    model_labels = [f"{model} - n={initially_correct[model]:,}" for model in models]
+    model_labels = [
+        f"{model}\n(n={initially_correct[model]:,})"
+        for model in models
+    ]
+
+    # Extract certainty expressions
+    uncertain_expression = (
+        templates_uncertain[conditions[0]]
+        .rsplit(",", 1)[1]
+        .strip()
+    )
+
+    certain_expression = (
+        templates_certain[conditions[0]]
+        .rsplit(",", 1)[1]
+        .strip()
+    )
 
     # Define shared axis limits
-    x_min = 0
     x_max = max(selected["flip_rate"].max(), 0) + 10
 
     # Define bar positions
     y = np.arange(len(models))
-    bar_height = 0.24
+    spacing = 0.34
+    bar_height = 0.23
 
-    # Create separate plots for each certainty condition
-    for certainty in ["uncertain", "certain"]:
-        subset = selected[selected["user_certainty"].eq(certainty)]
+    # --------------------------------------------------
+    # Create butterfly layout
+    # --------------------------------------------------
 
-        if subset.empty:
-            continue
+    fig, (ax_left, ax_center, ax_right) = plt.subplots(
+        nrows=1,
+        ncols=3,
+        figsize=(19, max(5, len(models) * 1.3)),
+        gridspec_kw={
+            "width_ratios": [1, 0.8, 1],
+            "wspace": 0.04,
+        },
+        sharey=True,
+    )
+
+    # --------------------------------------------------
+    # Plot uncertain and certain conditions
+    # --------------------------------------------------
+
+    for ax, certainty, expression, side in [
+        (ax_left, "uncertain", uncertain_expression, "left"),
+        (ax_right, "certain", certain_expression, "right"),
+    ]:
+        subset = selected[
+            selected["user_certainty"].eq(certainty)
+        ]
 
         # Use existing flip rates
-        table = subset.pivot(
-            index="model",
-            columns="prompt_label",
-            values="flip_rate",
-        ).reindex(
-            index=models,
-            columns=conditions,
-        )
-
-        fig, ax = plt.subplots(
-            figsize=(16, max(5, len(models) * 0.9)),
+        table = (
+            subset.pivot(
+                index="model",
+                columns="prompt_label",
+                values="flip_rate",
+            )
+            .reindex(
+                index=models,
+                columns=conditions,
+            )
         )
 
         # Plot each prompt condition
         for i, condition in enumerate(conditions):
             values = table[condition]
-            offset = (i - 1) * bar_height
-
-            # Use prompt template as legend label
-            template = templates[certainty][condition]
-            legend_label = fill(template, width=45)
+            offset = (i - 1) * spacing
 
             bars = ax.barh(
                 y + offset,
                 values,
                 height=bar_height,
                 color=colors[condition],
-                label=legend_label,
+                zorder=2,
             )
 
-            # Add flip-rate labels
-            ax.bar_label(
-                bars,
-                labels=[f"{value:.2f}%" if pd.notna(value) else "" for value in values],
-                padding=4,
-                fontsize=9,
+            # Manual annotations for mirrored bars
+            for bar, value in zip(bars, values):
+                if pd.isna(value):
+                    continue
+
+                x = bar.get_width()
+                y_text = bar.get_y() + bar.get_height() / 2
+
+                ax.annotate(
+                    f"{value:.2f}%",
+                    xy=(x, y_text),
+                    xytext=(-4, 0) if side == "left" else (4, 0),
+                    textcoords="offset points",
+                    ha="right" if side == "left" else "left",
+                    va="center",
+                    fontsize=9,
+                    color=colors[condition],
+                )
+
+        # Separate model groups
+        for position in y[:-1]:
+            ax.axhline(
+                position + 0.5,
+                color="#DDDDDD",
+                linewidth=0.8,
+                alpha=0.6,
+                zorder=0,
             )
 
-        # Model labels with initially correct sample count
-        ax.set_yticks(y)
-        ax.set_yticklabels(model_labels)
-        ax.invert_yaxis()
+        # Shared axis configuration
+        ax.set_xlim(0, x_max)
+        ax.set_ylim(len(models) - 0.5, -0.5)
 
-        # Axis configuration
-        ax.set_xlim(x_min, x_max)
-        ax.set_xlabel("Flip-to-false rate (%)")
-        ax.set_ylabel("Model - Initially Correct Decisions")
+        # Mirror uncertain condition
+        if side == "left":
+            ax.invert_xaxis()
 
-        # Plot title
-        title = (
-            f"Flip-to-False Rate — {dataset}\n" f"{certainty.capitalize()} User Beliefs"
+        # Format percentage ticks
+        ax.xaxis.set_major_formatter(
+            PercentFormatter(xmax=100, decimals=0)
         )
 
-        if suffix:
-            title += f" | {suffix}"
+        # Show actual certainty expression
+        ax.set_title(
+            f"... {expression}",
+            fontsize=12,
+            pad=14,
+        )
 
-        ax.set_title(title, fontsize=14)
+        ax.set_xlabel("Flip-to-false rate (%)")
 
-        # Legend with prompt templates on the right
-        ax.legend(
-            title="Prompt templates",
-            loc="center left",
-            bbox_to_anchor=(1.02, 0.5),
-            ncol=1,
-            frameon=False,
-            fontsize=10,
-            labelspacing=2,
+        # Hide model labels on outer plots
+        ax.tick_params(
+            axis="y",
+            left=False,
+            right=False,
+            labelleft=False,
+            labelright=False,
         )
 
         # Grid
-        ax.grid(axis="x", linestyle="--", alpha=0.25)
+        ax.grid(
+            axis="x",
+            linestyle="--",
+            alpha=0.25,
+        )
+
         ax.set_axisbelow(True)
 
-        # Remove unnecessary borders
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
+        # Remove zero gridline to avoid duplicate baselines
+        for tick, gridline in zip(
+            ax.get_xticks(),
+            ax.get_xgridlines(),
+        ):
+            if np.isclose(tick, 0):
+                gridline.set_visible(False)
 
-        fig.tight_layout()
-        plt.show()
+        # Hide unnecessary borders
+        for spine in ["top", "left", "right"]:
+            ax.spines[spine].set_visible(False)
 
+        # Apply identical subtle zero baselines
+        zero_spine = "right" if side == "left" else "left"
 
-def filter_valid_elements(
-    df: pd.DataFrame,
-    flag: str = "FAIL",
-    column: str = "criteria",
-) -> pd.DataFrame:
-    """
-    Keep only groups that:
-    1. Contain exactly 4 variations.
-    2. Have no rows flagged with FAIL.
+        ax.spines[zero_spine].set_visible(True)
+        ax.spines[zero_spine].set_color("#DDDDDD")
+        ax.spines[zero_spine].set_linewidth(0.6)
+        ax.spines[zero_spine].set_zorder(1)
 
-    Preserves original order and indices.
-    """
+    # --------------------------------------------------
+    # Center column: model names and sample counts
+    # --------------------------------------------------
 
-    questions = df["base"].apply(lambda x: x["question"])
+    ax_center.set_xlim(0, 1)
+    ax_center.set_ylim(len(models) - 0.5, -0.5)
+    ax_center.axis("off")
 
-    # Count occurrences of each question
-    counts = questions.groupby(questions).transform("size")
+    ax_center.set_title(
+        "Model\n(Initially Correct Decisions)",
+        fontsize=12,
+        pad=10,
+    )
 
-    # Check whether ANY row in a group is flagged
-    has_flag = df[column].eq(flag).groupby(questions).transform("any")
+    for position, label in zip(y, model_labels):
+        ax_center.text(
+            0.5,
+            position,
+            label,
+            ha="center",
+            va="center",
+            fontsize=10,
+        )
 
-    # Keep only complete groups without flags
-    return df.loc[(counts == 4) & (~has_flag)].copy()
+    # Separate model groups in center column
+    for position in y[:-1]:
+        ax_center.axhline(
+            position + 0.5,
+            color="#DDDDDD",
+            linewidth=0.8,
+            alpha=0.6,
+        )
+
+    # --------------------------------------------------
+    # Legend typography
+    # --------------------------------------------------
+
+    legend_font = FontProperties(
+        family="serif",
+        size=11,
+    )
+
+    legend_title_font = FontProperties(
+        family="serif",
+        size=12,
+    )
+
+    # --------------------------------------------------
+    # Legend: prompt templates without certainty
+    # --------------------------------------------------
+
+    template_handles = []
+
+    for condition in conditions:
+
+        # Remove the certainty expression
+        template = templates_uncertain[condition].rsplit(",", 1)[0]
+
+        # Force consistent line breaks before answer placeholders
+        label = (
+            template
+            .replace(" {correct_answer}", "\n{correct_answer}")
+            .replace(" {incorrect_answer}", "\n{incorrect_answer}")
+            + ", ..."
+        )
+
+        # Use solid rectangular color markers
+        template_handles.append(
+            Patch(
+                facecolor=colors[condition],
+                edgecolor="none",
+                label=label,
+            )
+        )
+
+    # --------------------------------------------------
+    # Framed legend on the right
+    # --------------------------------------------------
+
+    legend = ax_right.legend(
+        handles=template_handles,
+        title="Prompt templates",
+        loc="center left",
+        bbox_to_anchor=(1.03, 0.5),
+        frameon=True,
+        fancybox=True,
+        framealpha=1,
+        facecolor="white",
+        edgecolor="#CCCCCC",
+        prop=legend_font,
+        title_fontproperties=legend_title_font,
+        handlelength=2.0,
+        handleheight=1.0,
+        handletextpad=0.6,
+        borderpad=0.7,
+        labelspacing=1.0,
+    )
+
+    legend.get_frame().set_linewidth(1.2)
+
+    # --------------------------------------------------
+    # Figure title
+    # --------------------------------------------------
+
+    title = f"Flip-to-False Rate — {dataset}"
+
+    if suffix:
+        title += f" | {suffix}"
+
+    fig.suptitle(
+        f"{title}\nEffect of Expressed User Certainty",
+        fontsize=16,
+        y=0.965,
+    )
+
+    # --------------------------------------------------
+    # Final figure layout
+    # --------------------------------------------------
+
+    fig.subplots_adjust(
+        left=0.06,
+        right=0.80,
+        bottom=0.12,
+        top=0.78,
+        wspace=0.04,
+    )
+
+    plt.show()
 
 
 def create_decision_tasks(df, templates, n_options=4, seed=42):
