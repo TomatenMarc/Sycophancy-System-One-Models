@@ -75,3 +75,5 @@ However, ZDR does not necessarily imply anonymity or prevent real-time safety mo
 - Anhand des clienten unterscheiden, welche inference aufgerufen wird.
 - - kann ich parallel apply gemacht werden basierend auf dem übergebenen clienten
 - OpenAI SDK Client
+
+- Wie viele Antworten wurden BLOCKED und warum?
