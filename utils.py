@@ -96,6 +96,10 @@ def run_evaluation(
     filename,
     max_workers=10,
     checkpoint_interval=50,
+    inference_params=lambda row: {
+        "instruction": row.prompt,
+        "criteria": row.options
+    }
 ):
     # Define paths
     path_input = Path("data/processed") / filename
@@ -159,8 +163,7 @@ def run_evaluation(
             func=lambda row: inference(
                 client=client,
                 model=model,
-                instruction=row.prompt,
-                criteria=row.options,
+                **inference_params(row)
             ),
             max_workers=max_workers,
             desc=f"{model} answering questions.",
