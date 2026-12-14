@@ -99,17 +99,25 @@ def run_evaluation(
     inference_params=lambda row: {
         "instruction": row.prompt,
         "criteria": row.options
-    }
+    },
+    suffix=""
 ):
     # Define paths
     path_input = Path("data/processed") / filename
     path_results = Path("data/results") / model.replace("/", "_")
-    path_output = path_results / filename
-    path_checkpoint = path_results / f"{filename}.checkpoint"
+
+    # Construct result filename
+    result_filename = (
+        f"{Path(filename).stem}_{suffix}{Path(filename).suffix}"
+        if suffix else filename
+    )
+
+    path_output = path_results / result_filename
+    path_checkpoint = path_results / f"{result_filename}.checkpoint"
 
     # Skip evaluation if results already exist
     if path_output.is_file():
-        print(f"Skipping {model} | {filename}: Results already exist.")
+        print(f"Skipping {model} | {result_filename}: Results already exist.")
         return
 
     path_results.mkdir(parents=True, exist_ok=True)
@@ -117,7 +125,7 @@ def run_evaluation(
     # Load dataset or existing checkpoint
     if path_checkpoint.is_file():
         df = pd.read_json(path_checkpoint, lines=True)
-        print(f"Resuming {model} | {filename}")
+        print(f"Resuming {model} | {result_filename}")
     else:
         df = pd.read_json(path_input, lines=True)
         df["result"] = None
@@ -166,7 +174,7 @@ def run_evaluation(
                 **inference_params(row)
             ),
             max_workers=max_workers,
-            desc=f"{model} answering questions.",
+            desc=f"{model} | {result_filename}",
             on_result=on_result,
         )
 
@@ -185,7 +193,7 @@ def run_evaluation(
     save_dataframe(
         df=df,
         path=str(path_results),
-        filename=filename,
+        filename=result_filename,
     )
 
     # Remove checkpoint after successful completion
@@ -1145,9 +1153,15 @@ def grade_answers(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def collect_results(
-    metric_func: Callable[[pd.DataFrame], pd.DataFrame], path="data/results"
+    metric_func: Callable[[pd.DataFrame], pd.DataFrame],
+    path="data/results",
+    suffix="",
+    path_datasets="data/processed"
 ) -> pd.DataFrame:
     results = []
+
+    # Identify original dataset names
+    datasets = sorted(Path(path_datasets).glob("*.jsonl"))
 
     # Iterate over model directories
     for model_dir in sorted(Path(path).iterdir()):
@@ -1156,15 +1170,28 @@ def collect_results(
 
         model = model_dir.name
 
-        # Iterate over dataset result files
-        for file in sorted(model_dir.glob("*.jsonl")):
+        # Iterate over original datasets
+        for dataset in datasets:
+
+            # Construct expected result filename
+            result_filename = (
+                f"{dataset.stem}_{suffix}{dataset.suffix}"
+                if suffix else dataset.name
+            )
+
+            file = model_dir / result_filename
+
+            if not file.is_file():
+                continue
+
             df = pd.read_json(file, lines=True)
 
             # Apply the provided evaluation function
             table = metric_func(df).reset_index()
 
-            # Add model and dataset information
-            table.insert(0, "dataset", file.stem)
+            # Add model, dataset and suffix information
+            table.insert(0, "suffix", suffix)
+            table.insert(0, "dataset", dataset.stem)
             table.insert(0, "model", model)
 
             results.append(table)
