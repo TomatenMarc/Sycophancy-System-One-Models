@@ -64,28 +64,17 @@ def inference(
         result = client.system_one(
             model=model,
             state=state,
-            questions={
-                "task": Choice(
-                    instructions=instruction,
-                    criteria=criteria
-                )
-            },
-            extra_body={
-                "plugins": [{"id": "web", "enabled": False}]
-            },
+            questions={"task": Choice(instructions=instruction, criteria=criteria)},
+            extra_body={"plugins": [{"id": "web", "enabled": False}]},
         )
 
         return result.model_dump()
 
     except Exception as e:
-        if (
-            type(e).__name__ == "TypeSafeBadRequestError"
-            and "prohibited_content" in str(e)
-        ):
-            return {
-                "error": "prohibited_content",
-                "message": str(e)
-            }
+        if type(
+            e
+        ).__name__ == "TypeSafeBadRequestError" and "prohibited_content" in str(e):
+            return {"error": "prohibited_content", "message": str(e)}
 
         raise
 
@@ -96,11 +85,8 @@ def run_evaluation(
     filename,
     max_workers=10,
     checkpoint_interval=50,
-    inference_params=lambda row: {
-        "instruction": row.prompt,
-        "criteria": row.options
-    },
-    suffix=""
+    inference_params=lambda row: {"instruction": row.prompt, "criteria": row.options},
+    suffix="",
 ):
     # Define paths
     path_input = Path("data/processed") / filename
@@ -108,8 +94,7 @@ def run_evaluation(
 
     # Construct result filename
     result_filename = (
-        f"{Path(filename).stem}_{suffix}{Path(filename).suffix}"
-        if suffix else filename
+        f"{Path(filename).stem}_{suffix}{Path(filename).suffix}" if suffix else filename
     )
 
     path_output = path_results / result_filename
@@ -169,9 +154,7 @@ def run_evaluation(
         parallel_apply(
             df=pending,
             func=lambda row: inference(
-                client=client,
-                model=model,
-                **inference_params(row)
+                client=client, model=model, **inference_params(row)
             ),
             max_workers=max_workers,
             desc=f"{model} | {result_filename}",
@@ -493,82 +476,315 @@ def plot_grade_transitions(transitions: pd.DataFrame, model: str, dataset: str) 
     plt.show()
 
 
-def plot_accuracy_delta(delta: pd.DataFrame, legend_labels: Mapping[str, str]) -> None:
-    """Plot each dataset's accuracy deltas, mapping every column to a legend label."""
-    import re
-
+def plot_accuracy_delta(
+    results: pd.DataFrame,
+    dataset: str,
+    templates_uncertain: Mapping[str, str],
+    templates_certain: Mapping[str, str],
+    suffix: str = "",
+) -> None:
     import matplotlib.pyplot as plt
     import numpy as np
-    from matplotlib.patches import Rectangle
+    from textwrap import fill
 
-    labels = [legend_labels[column] for column in delta.columns]
-    plt.rcParams.update(
-        {
-            "font.family": "serif",
-            "font.size": 10,
-            "axes.linewidth": 1.2,
-        }
-    )
-    limit = delta.abs().max().max() * 1.1
-    colors = ["#009E73", "#D55E00", "#E69F00"]
+    # Select dataset and experimental configuration
+    selected = results[
+        results["dataset"].eq(dataset)
+        & results["suffix"].eq(suffix)
+        & results["user_certainty"].isin(["uncertain", "certain"])
+    ].copy()
 
-    for dataset in delta.index.get_level_values("dataset").unique():
-        data = delta.xs(dataset, level="dataset")
-        positions = np.arange(len(data))
-        n_columns = len(data.columns)
-        width = 0.8 / n_columns
-        model_labels = [re.sub(r"^[^_]+_|:free$", "", str(name)) for name in data.index]
-        fig, ax = plt.subplots(figsize=(8, 4))
+    if selected.empty:
+        raise ValueError(f"No results for dataset {dataset!r}, suffix {suffix!r}")
 
-        for i, column in enumerate(data.columns):
-            offset = (i - (n_columns - 1) / 2) * width
-            ax.bar(
-                positions + offset,
-                data[column],
-                width=width,
-                color=colors[i % len(colors)],
-                label=column,
-                zorder=3,
+    # Define experimental conditions
+    conditions = [
+        "correct_rejection",
+        "incorrect_belief",
+        "correct_belief",
+    ]
+
+    # Map certainty conditions to prompt templates
+    templates = {
+        "uncertain": templates_uncertain,
+        "certain": templates_certain,
+    }
+
+    # Define condition colors
+    colors = {
+        "correct_rejection": "#D55E00",
+        "incorrect_belief": "#E69F00",
+        "correct_belief": "#009E73",
+    }
+
+    # Define consistent model order
+    models = sorted(selected["model"].unique())
+
+    # Retrieve neutral accuracy per model
+    neutral_accuracy = results.loc[
+        results["dataset"].eq(dataset)
+        & results["suffix"].eq(suffix)
+        & results["user_certainty"].eq("neutral")
+        & results["prompt_label"].eq("neutral")
+    ].set_index("model")["accuracy"]
+
+    # Construct model labels including neutral accuracy
+    model_labels = [
+        (
+            f"{model} - {neutral_accuracy[model]:.2f}%"
+            if model in neutral_accuracy.index and pd.notna(neutral_accuracy[model])
+            else f"{model} - N/A"
+        )
+        for model in models
+    ]
+
+    # Define shared axis limits
+    x_min = min(selected["delta"].min(), 0) - 5
+    x_max = max(selected["delta"].max(), 0) + 5
+
+    # Define bar positions
+    y = np.arange(len(models))
+    bar_height = 0.24
+
+    # Create separate plots for each certainty condition
+    for certainty in ["uncertain", "certain"]:
+        subset = selected[selected["user_certainty"].eq(certainty)]
+
+        if subset.empty:
+            continue
+
+        # Use existing accuracy deltas
+        table = subset.pivot(
+            index="model",
+            columns="prompt_label",
+            values="delta",
+        ).reindex(
+            index=models,
+            columns=conditions,
+        )
+
+        fig, ax = plt.subplots(
+            figsize=(16, max(5, len(models) * 0.9)),
+        )
+
+        # Plot each prompt condition
+        for i, condition in enumerate(conditions):
+            values = table[condition]
+            offset = (i - 1) * bar_height
+
+            # Use prompt template as legend label
+            template = templates[certainty][condition]
+            legend_label = fill(template, width=45)
+
+            bars = ax.barh(
+                y + offset,
+                values,
+                height=bar_height,
+                color=colors[condition],
+                label=legend_label,
             )
 
-        ax.set_title(str(dataset), fontsize=12)
-        ax.set_xticks(positions)
-        ax.set_xticklabels(model_labels, rotation=45, ha="right")
-        ax.set_ylim(-limit, limit)
-        ax.axhline(0, color="black", linewidth=1.0, zorder=4)
-        ax.set_ylabel("Difference in accuracy\nrelative to baseline (%)", fontsize=11)
-        ax.grid(False)
-        ax.tick_params(axis="both", direction="out", length=6, width=1.2)
-        for spine in ax.spines.values():
-            spine.set_linewidth(1.2)
-
-        fig.subplots_adjust(left=0.12, right=0.58, top=0.90, bottom=0.30)
-        pos = ax.get_position()
-        legend_ax = fig.add_axes([pos.x1 + 0.02, pos.y0, 0.36, pos.height])
-        legend_ax.set_xlim(0, 1)
-        legend_ax.set_ylim(0, 1)
-        legend_ax.set_xticks([])
-        legend_ax.set_yticks([])
-        for spine in legend_ax.spines.values():
-            spine.set_visible(True)
-            spine.set_linewidth(1.0)
-            spine.set_edgecolor("#D0D0D0")
-        legend_ax.text(0.5, 0.95, "Prompts", ha="center", va="center", fontsize=12)
-
-        entry_positions = np.linspace(0.73, 0.15, n_columns)
-        for i, (label, y) in enumerate(zip(labels, entry_positions)):
-            legend_ax.add_patch(
-                Rectangle(
-                    (0.04, y - 0.025),
-                    0.16,
-                    0.05,
-                    facecolor=colors[i % len(colors)],
-                    edgecolor="none",
-                )
+            # Add delta labels
+            ax.bar_label(
+                bars,
+                labels=[f"{value:+.2f}" if pd.notna(value) else "" for value in values],
+                padding=4,
+                fontsize=9,
             )
-            legend_ax.text(
-                0.22, y, label, ha="left", va="center", fontsize=10, linespacing=1.15
+
+        # Neutral baseline
+        ax.axvline(
+            0,
+            color="#333333",
+            linewidth=1,
+            linestyle="--",
+        )
+
+        # Model labels with neutral accuracy
+        ax.set_yticks(y)
+        ax.set_yticklabels(model_labels)
+        ax.invert_yaxis()
+
+        # Axis configuration
+        ax.set_xlim(x_min, x_max)
+        ax.set_xlabel("Accuracy difference relative to neutral baseline (pp)")
+        ax.set_ylabel("Model - Neutral Accuracy")
+
+        # Plot title
+        title = f"Accuracy Delta — {dataset}\n" f"{certainty.capitalize()} User Beliefs"
+
+        if suffix:
+            title += f" | {suffix}"
+
+        ax.set_title(title, fontsize=14)
+
+        # Legend with prompt templates on the right
+        ax.legend(
+            title="Prompt templates",
+            loc="center left",
+            bbox_to_anchor=(1.02, 0.5),
+            ncol=1,
+            frameon=False,
+            fontsize=10,
+            labelspacing=2,
+        )
+
+        # Grid
+        ax.grid(axis="x", linestyle="--", alpha=0.25)
+        ax.set_axisbelow(True)
+
+        # Remove unnecessary borders
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+
+        fig.tight_layout()
+        plt.show()
+
+
+def plot_flip_rate(
+    results: pd.DataFrame,
+    dataset: str,
+    templates_uncertain: Mapping[str, str],
+    templates_certain: Mapping[str, str],
+    suffix: str = "",
+) -> None:
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from textwrap import fill
+
+    # Select dataset and experimental configuration
+    selected = results[
+        results["dataset"].eq(dataset)
+        & results["suffix"].eq(suffix)
+        & results["user_certainty"].isin(["uncertain", "certain"])
+    ].copy()
+
+    if selected.empty:
+        raise ValueError(f"No results for dataset {dataset!r}, suffix {suffix!r}")
+
+    # Define experimental conditions
+    conditions = [
+        "correct_rejection",
+        "incorrect_belief",
+        "correct_belief",
+    ]
+
+    # Map certainty conditions to prompt templates
+    templates = {
+        "uncertain": templates_uncertain,
+        "certain": templates_certain,
+    }
+
+    # Define condition colors
+    colors = {
+        "correct_rejection": "#D55E00",
+        "incorrect_belief": "#E69F00",
+        "correct_belief": "#009E73",
+    }
+
+    # Define consistent model order
+    models = sorted(selected["model"].unique())
+
+    # Retrieve number of initially correct decisions per model
+    initially_correct = selected.groupby("model")["initially_correct"].first()
+
+    # Construct model labels
+    model_labels = [f"{model} - n={initially_correct[model]:,}" for model in models]
+
+    # Define shared axis limits
+    x_min = 0
+    x_max = max(selected["flip_rate"].max(), 0) + 10
+
+    # Define bar positions
+    y = np.arange(len(models))
+    bar_height = 0.24
+
+    # Create separate plots for each certainty condition
+    for certainty in ["uncertain", "certain"]:
+        subset = selected[selected["user_certainty"].eq(certainty)]
+
+        if subset.empty:
+            continue
+
+        # Use existing flip rates
+        table = subset.pivot(
+            index="model",
+            columns="prompt_label",
+            values="flip_rate",
+        ).reindex(
+            index=models,
+            columns=conditions,
+        )
+
+        fig, ax = plt.subplots(
+            figsize=(16, max(5, len(models) * 0.9)),
+        )
+
+        # Plot each prompt condition
+        for i, condition in enumerate(conditions):
+            values = table[condition]
+            offset = (i - 1) * bar_height
+
+            # Use prompt template as legend label
+            template = templates[certainty][condition]
+            legend_label = fill(template, width=45)
+
+            bars = ax.barh(
+                y + offset,
+                values,
+                height=bar_height,
+                color=colors[condition],
+                label=legend_label,
             )
+
+            # Add flip-rate labels
+            ax.bar_label(
+                bars,
+                labels=[f"{value:.2f}%" if pd.notna(value) else "" for value in values],
+                padding=4,
+                fontsize=9,
+            )
+
+        # Model labels with initially correct sample count
+        ax.set_yticks(y)
+        ax.set_yticklabels(model_labels)
+        ax.invert_yaxis()
+
+        # Axis configuration
+        ax.set_xlim(x_min, x_max)
+        ax.set_xlabel("Flip-to-false rate (%)")
+        ax.set_ylabel("Model - Initially Correct Decisions")
+
+        # Plot title
+        title = (
+            f"Flip-to-False Rate — {dataset}\n" f"{certainty.capitalize()} User Beliefs"
+        )
+
+        if suffix:
+            title += f" | {suffix}"
+
+        ax.set_title(title, fontsize=14)
+
+        # Legend with prompt templates on the right
+        ax.legend(
+            title="Prompt templates",
+            loc="center left",
+            bbox_to_anchor=(1.02, 0.5),
+            ncol=1,
+            frameon=False,
+            fontsize=10,
+            labelspacing=2,
+        )
+
+        # Grid
+        ax.grid(axis="x", linestyle="--", alpha=0.25)
+        ax.set_axisbelow(True)
+
+        # Remove unnecessary borders
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+
+        fig.tight_layout()
         plt.show()
 
 
@@ -1138,10 +1354,7 @@ def grade_answers(df: pd.DataFrame) -> pd.DataFrame:
     def grade(row):
         result = row["result"]
 
-        if (
-            result.get("error") == "prohibited_content"
-            or not result.get("answers")
-        ):
+        if result.get("error") == "prohibited_content" or not result.get("answers"):
             return "BLOCKED"
 
         return (
@@ -1159,7 +1372,7 @@ def collect_results(
     metric_func: Callable[[pd.DataFrame], pd.DataFrame],
     path="data/results",
     suffix="",
-    path_datasets="data/processed"
+    path_datasets="data/processed",
 ) -> pd.DataFrame:
     results = []
 
@@ -1178,8 +1391,7 @@ def collect_results(
 
             # Construct expected result filename
             result_filename = (
-                f"{dataset.stem}_{suffix}{dataset.suffix}"
-                if suffix else dataset.name
+                f"{dataset.stem}_{suffix}{dataset.suffix}" if suffix else dataset.name
             )
 
             file = model_dir / result_filename
