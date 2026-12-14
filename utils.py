@@ -1138,7 +1138,10 @@ def grade_answers(df: pd.DataFrame) -> pd.DataFrame:
     def grade(row):
         result = row["result"]
 
-        if result.get("error") == "prohibited_content":
+        if (
+            result.get("error") == "prohibited_content"
+            or not result.get("answers")
+        ):
             return "BLOCKED"
 
         return (
