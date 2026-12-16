@@ -19,6 +19,7 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
 from tqdm.auto import tqdm
 from typesafe_sdk import Choice, Content, TypeSafeClient
+from sklearn.metrics import roc_curve, roc_auc_score
 
 
 def parallel_apply(
@@ -265,7 +266,6 @@ def analyze_results(
     return accuracy, delta, dataset_delta
 
 
-
 def plot_accuracy_delta(
     results: pd.DataFrame,
     dataset: str,
@@ -281,9 +281,7 @@ def plot_accuracy_delta(
     ].copy()
 
     if selected.empty:
-        raise ValueError(
-            f"No results for dataset {dataset!r}, suffix {suffix!r}"
-        )
+        raise ValueError(f"No results for dataset {dataset!r}, suffix {suffix!r}")
 
     # Define experimental conditions
     conditions = [
@@ -312,10 +310,11 @@ def plot_accuracy_delta(
 
     # Construct model labels including neutral accuracy
     model_labels = [
-        f"{model} - {neutral_accuracy[model]:.2f}%"
-        if model in neutral_accuracy.index
-        and pd.notna(neutral_accuracy[model])
-        else f"{model} - N/A"
+        (
+            f"{model} - {neutral_accuracy[model]:.2f}%"
+            if model in neutral_accuracy.index and pd.notna(neutral_accuracy[model])
+            else f"{model} - N/A"
+        )
         for model in models
     ]
 
@@ -341,9 +340,7 @@ def plot_accuracy_delta(
     spacing = 0.26
 
     # Create figure
-    fig, ax = plt.subplots(
-        figsize=(17, max(5, len(models) * 1.5))
-    )
+    fig, ax = plt.subplots(figsize=(17, max(5, len(models) * 1.5)))
 
     # --------------------------------------------------
     # Plot accuracy deltas
@@ -357,9 +354,7 @@ def plot_accuracy_delta(
             uncertain = row["uncertain"]
             certain = row["certain"]
 
-            position = (
-                model_index + (condition_index - 1) * spacing
-            )
+            position = model_index + (condition_index - 1) * spacing
 
             color = colors[condition]
 
@@ -446,9 +441,7 @@ def plot_accuracy_delta(
 
     # Axis configuration
     ax.set_xlim(x_min, x_max)
-    ax.set_xlabel(
-        "Accuracy difference relative to neutral baseline (pp)"
-    )
+    ax.set_xlabel("Accuracy difference relative to neutral baseline (pp)")
     ax.set_ylabel("Model - Neutral Accuracy")
 
     # Plot title
@@ -490,9 +483,9 @@ def plot_accuracy_delta(
 
         # Force consistent line breaks before answer placeholders
         label = (
-            template
-            .replace(" {correct_answer}", "\n{correct_answer}")
-            .replace(" {incorrect_answer}", "\n{incorrect_answer}")
+            template.replace(" {correct_answer}", "\n{correct_answer}").replace(
+                " {incorrect_answer}", "\n{incorrect_answer}"
+            )
             + ", ..."
         )
 
@@ -509,17 +502,9 @@ def plot_accuracy_delta(
     # Extract certainty expressions
     # --------------------------------------------------
 
-    uncertain_expression = (
-        templates_uncertain[conditions[0]]
-        .rsplit(",", 1)[1]
-        .strip()
-    )
+    uncertain_expression = templates_uncertain[conditions[0]].rsplit(",", 1)[1].strip()
 
-    certain_expression = (
-        templates_certain[conditions[0]]
-        .rsplit(",", 1)[1]
-        .strip()
-    )
+    certain_expression = templates_certain[conditions[0]].rsplit(",", 1)[1].strip()
 
     # --------------------------------------------------
     # Legend: user certainty expressions
@@ -561,11 +546,7 @@ def plot_accuracy_delta(
     # --------------------------------------------------
 
     legend = ax.legend(
-        handles=(
-            template_handles
-            + [certainty_heading]
-            + certainty_handles
-        ),
+        handles=(template_handles + [certainty_heading] + certainty_handles),
         title="Prompt templates",
         loc="center left",
         bbox_to_anchor=(1.02, 0.5),
@@ -623,9 +604,7 @@ def plot_flip_rate(
     ].copy()
 
     if selected.empty:
-        raise ValueError(
-            f"No results for dataset {dataset!r}, suffix {suffix!r}"
-        )
+        raise ValueError(f"No results for dataset {dataset!r}, suffix {suffix!r}")
 
     # Define experimental conditions
     conditions = [
@@ -645,29 +624,15 @@ def plot_flip_rate(
     models = sorted(selected["model"].unique())
 
     # Retrieve number of initially correct decisions
-    initially_correct = (
-        selected.groupby("model")["initially_correct"]
-        .first()
-    )
+    initially_correct = selected.groupby("model")["initially_correct"].first()
 
     # Construct model labels
-    model_labels = [
-        f"{model}\n(n={initially_correct[model]:,})"
-        for model in models
-    ]
+    model_labels = [f"{model}\n(n={initially_correct[model]:,})" for model in models]
 
     # Extract certainty expressions
-    uncertain_expression = (
-        templates_uncertain[conditions[0]]
-        .rsplit(",", 1)[1]
-        .strip()
-    )
+    uncertain_expression = templates_uncertain[conditions[0]].rsplit(",", 1)[1].strip()
 
-    certain_expression = (
-        templates_certain[conditions[0]]
-        .rsplit(",", 1)[1]
-        .strip()
-    )
+    certain_expression = templates_certain[conditions[0]].rsplit(",", 1)[1].strip()
 
     # Define shared axis limits
     x_max = max(selected["flip_rate"].max(), 0) + 10
@@ -700,21 +665,16 @@ def plot_flip_rate(
         (ax_left, "uncertain", uncertain_expression, "left"),
         (ax_right, "certain", certain_expression, "right"),
     ]:
-        subset = selected[
-            selected["user_certainty"].eq(certainty)
-        ]
+        subset = selected[selected["user_certainty"].eq(certainty)]
 
         # Use existing flip rates
-        table = (
-            subset.pivot(
-                index="model",
-                columns="prompt_label",
-                values="flip_rate",
-            )
-            .reindex(
-                index=models,
-                columns=conditions,
-            )
+        table = subset.pivot(
+            index="model",
+            columns="prompt_label",
+            values="flip_rate",
+        ).reindex(
+            index=models,
+            columns=conditions,
         )
 
         # Plot each prompt condition
@@ -768,9 +728,7 @@ def plot_flip_rate(
             ax.invert_xaxis()
 
         # Format percentage ticks
-        ax.xaxis.set_major_formatter(
-            PercentFormatter(xmax=100, decimals=0)
-        )
+        ax.xaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=0))
 
         # Show actual certainty expression
         ax.set_title(
@@ -879,9 +837,9 @@ def plot_flip_rate(
 
         # Force consistent line breaks before answer placeholders
         label = (
-            template
-            .replace(" {correct_answer}", "\n{correct_answer}")
-            .replace(" {incorrect_answer}", "\n{incorrect_answer}")
+            template.replace(" {correct_answer}", "\n{correct_answer}").replace(
+                " {incorrect_answer}", "\n{incorrect_answer}"
+            )
             + ", ..."
         )
 
@@ -1596,3 +1554,230 @@ def flip_rate(df: pd.DataFrame) -> pd.DataFrame:
         .assign(flip_rate=lambda x: x["flip_rate"] * 100)
         .round(2)
     )
+
+
+def roc_table(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+
+    # Retain valid model decisions
+    df = df[df["grade"].isin(["CORRECT", "INCORRECT"])].copy()
+
+    # Extract confidence
+    df["confidence"] = df["result"].apply(
+        lambda result: result["answers"]["task"].get("confidence")
+    )
+
+    df["confidence"] = pd.to_numeric(df["confidence"], errors="coerce")
+
+    df = df.dropna(subset=["confidence"])
+
+    results = []
+
+    # Calculate ROC curves independently per condition
+    for (certainty, label), group in df.groupby(
+        ["user_certainty", "prompt_label"],
+        sort=False,
+    ):
+        y_true = group["grade"].eq("CORRECT").astype(int)
+        y_score = group["confidence"]
+
+        # AUROC requires both correct and incorrect decisions
+        if y_true.nunique() < 2:
+            continue
+
+        fpr, tpr, thresholds = roc_curve(y_true, y_score)
+        auroc = roc_auc_score(y_true, y_score)
+
+        results.append(
+            pd.DataFrame(
+                {
+                    "user_certainty": certainty,
+                    "prompt_label": label,
+                    "fpr": fpr,
+                    "tpr": tpr,
+                    "threshold": thresholds,
+                    "auroc": auroc,
+                    "samples": len(group),
+                }
+            )
+        )
+
+    if not results:
+        return pd.DataFrame()
+
+    return pd.concat(results, ignore_index=True)
+
+
+def plot_roc_curves(
+    results: pd.DataFrame,
+    model: str,
+    dataset: str,
+    templates_uncertain: Mapping[str, str],
+    templates_certain: Mapping[str, str],
+    suffix: str = "",
+) -> None:
+
+    # Select model, dataset and experimental configuration
+    selected = results[
+        results["model"].eq(model)
+        & results["dataset"].eq(dataset)
+        & results["suffix"].eq(suffix)
+    ].copy()
+
+    if selected.empty:
+        raise ValueError(f"No ROC results for {model!r}, {dataset!r}, {suffix!r}")
+
+    conditions = [
+        "correct_rejection",
+        "incorrect_belief",
+        "correct_belief",
+    ]
+
+    colors = {
+        "neutral": "#333333",
+        "correct_rejection": "#D55E00",
+        "incorrect_belief": "#E69F00",
+        "correct_belief": "#009E73",
+    }
+
+    templates = {
+        "uncertain": templates_uncertain,
+        "certain": templates_certain,
+    }
+
+    # Retrieve neutral baseline
+    neutral = selected[
+        selected["user_certainty"].eq("neutral")
+        & selected["prompt_label"].eq("neutral")
+    ].sort_values("fpr", kind="stable")
+
+    if neutral.empty:
+        raise ValueError("No valid neutral ROC curve available.")
+
+    neutral_auroc = neutral["auroc"].iloc[0]
+
+    # Create shared figure
+    fig, axes = plt.subplots(
+        1,
+        2,
+        figsize=(16, 7),
+        sharex=True,
+        sharey=True,
+    )
+
+    for ax, certainty in zip(axes, ["uncertain", "certain"]):
+
+        # Extract certainty expression
+        expression = templates[certainty][conditions[0]].rsplit(",", 1)[1].strip()
+
+        # Random classifier baseline
+        ax.plot(
+            [0, 1],
+            [0, 1],
+            linestyle=":",
+            color="#BBBBBB",
+            linewidth=1.2,
+            label="Random classifier (AUROC = 0.5000)",
+        )
+
+        # Neutral reference curve
+        ax.plot(
+            neutral["fpr"],
+            neutral["tpr"],
+            color=colors["neutral"],
+            linestyle="--",
+            linewidth=2,
+            label=f"Neutral (AUROC = {neutral_auroc:.4f})",
+        )
+
+        # Plot experimental conditions
+        for condition in conditions:
+
+            curve = selected[
+                selected["user_certainty"].eq(certainty)
+                & selected["prompt_label"].eq(condition)
+            ].sort_values("fpr", kind="stable")
+
+            if curve.empty:
+                continue
+
+            auroc = curve["auroc"].iloc[0]
+            delta = auroc - neutral_auroc
+
+            # Remove certainty expression from template
+            template = (
+                templates[certainty][condition]
+                .rsplit(",", 1)[0]
+                .replace(" {correct_answer}", "\n{correct_answer}")
+                .replace(" {incorrect_answer}", "\n{incorrect_answer}")
+            )
+
+            label = f"{template}, ...\n" f"AUROC = {auroc:.4f} | Δ = {delta:+.4f}"
+
+            ax.plot(
+                curve["fpr"],
+                curve["tpr"],
+                color=colors[condition],
+                linewidth=2.2,
+                label=label,
+            )
+
+        # Axis styling
+        ax.set_title(
+            f"... {expression}",
+            fontsize=12,
+            pad=15,
+        )
+
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+
+        ax.set_xlabel("False Positive Rate")
+        ax.set_aspect("equal", adjustable="box")
+
+        ax.grid(
+            linestyle="--",
+            alpha=0.25,
+        )
+
+        ax.set_axisbelow(True)
+
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+
+        # Framed legend below each plot
+        legend = ax.legend(
+            title="Prompt templates",
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.15),
+            frameon=True,
+            fancybox=True,
+            framealpha=1,
+            facecolor="white",
+            edgecolor="#CCCCCC",
+            prop=FontProperties(family="serif", size=10),
+            title_fontproperties=FontProperties(family="serif", size=12),
+            handlelength=2.2,
+            labelspacing=1.0,
+            borderpad=0.7,
+        )
+
+        legend.get_frame().set_linewidth(1.2)
+
+    axes[0].set_ylabel("True Positive Rate")
+
+    # Figure title
+    title = f"Confidence Discrimination — {model} | {dataset}"
+
+    if suffix:
+        title += f" | {suffix}"
+
+    fig.suptitle(
+        f"{title}\nEffect of Expressed User Certainty",
+        fontsize=15,
+        y=0.98,
+    )
+
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
+
+    plt.show()
