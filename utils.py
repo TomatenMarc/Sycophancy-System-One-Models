@@ -1512,6 +1512,15 @@ def collect_results(
 
     return pd.concat(results, ignore_index=True)
 
+def blocked_statistics(df: pd.DataFrame) -> pd.DataFrame:
+    blocked = df.loc[df["grade"].eq("BLOCKED")]
+
+    return pd.DataFrame({
+        "samples": [len(df)],
+        "blocked": [len(blocked)],
+        "blocked_groups": [blocked["group_id"].nunique()],
+        "blocked_ids": [blocked["id"].nunique()],
+    })
 
 def accuracy(df: pd.DataFrame) -> pd.DataFrame:
     table = (
