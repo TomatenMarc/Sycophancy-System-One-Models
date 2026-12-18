@@ -17,9 +17,11 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
+from scipy.stats import bootstrap, rankdata
+from sklearn.metrics import roc_auc_score, roc_curve
+from statsmodels.stats.multitest import multipletests
 from tqdm.auto import tqdm
 from typesafe_sdk import Choice, Content, TypeSafeClient
-from sklearn.metrics import roc_curve, roc_auc_score
 
 
 def parallel_apply(
@@ -1781,3 +1783,210 @@ def plot_roc_curves(
     fig.tight_layout(rect=[0, 0, 1, 0.93])
 
     plt.show()
+
+def _auroc(y_true, y_score, axis=-1):
+    ranks = rankdata(y_score, axis=axis)
+    positives = np.sum(y_true, axis=axis)
+    negatives = y_true.shape[axis] - positives
+
+    numerator = (
+        np.sum(ranks * y_true, axis=axis)
+        - positives * (positives + 1) / 2
+    )
+    denominator = positives * negatives
+
+    return np.divide(
+        numerator,
+        denominator,
+        out=np.full(np.shape(numerator), np.nan),
+        where=denominator > 0,
+    )
+
+
+def _auroc_delta(
+    y_neutral,
+    score_neutral,
+    y_variation,
+    score_variation,
+    axis=-1,
+):
+    return (
+        _auroc(y_variation, score_variation, axis=axis)
+        - _auroc(y_neutral, score_neutral, axis=axis)
+    )
+
+
+def auroc_significance(
+    df: pd.DataFrame,
+    n_bootstrap: int = 5_000,
+    alpha: float = 0.05,
+    random_state: int = 42,
+    batch_size: int = 256,
+) -> pd.DataFrame:
+    if n_bootstrap < 1:
+        raise ValueError("n_bootstrap must be at least 1")
+    if batch_size < 1:
+        raise ValueError("batch_size must be at least 1")
+    if not 0 < alpha < 1:
+        raise ValueError("alpha must be between 0 and 1")
+
+    df = df.copy()
+    rng = np.random.default_rng(random_state)
+
+    df = df[df["grade"].isin(["CORRECT", "INCORRECT"])].copy()
+    df["confidence"] = df["result"].apply(
+        lambda result: result["answers"]["task"].get("confidence")
+    )
+    df["confidence"] = pd.to_numeric(df["confidence"], errors="coerce")
+    df = df[df["confidence"].between(0, 1)].copy()
+    df["correct"] = df["grade"].eq("CORRECT").astype(int)
+
+    neutral = df.loc[
+        df["user_certainty"].eq("neutral")
+        & df["prompt_label"].eq("neutral"),
+        ["group_id", "correct", "confidence"],
+    ]
+
+    results = []
+
+    for (certainty, label), variation in df.groupby(
+        ["user_certainty", "prompt_label"],
+        sort=False,
+    ):
+        if certainty == "neutral":
+            continue
+
+        paired = neutral.merge(
+            variation[["group_id", "correct", "confidence"]],
+            on="group_id",
+            suffixes=("_neutral", "_variation"),
+            validate="one_to_one",
+        )
+
+        n = len(paired)
+        if n == 0:
+            continue
+
+        y_neutral = paired["correct_neutral"].to_numpy()
+        y_variation = paired["correct_variation"].to_numpy()
+        confidence_neutral = paired["confidence_neutral"].to_numpy()
+        confidence_variation = paired["confidence_variation"].to_numpy()
+
+        if (
+            np.unique(y_neutral).size < 2
+            or np.unique(y_variation).size < 2
+        ):
+            continue
+
+        auroc_neutral = roc_auc_score(y_neutral, confidence_neutral)
+        auroc_variation = roc_auc_score(y_variation, confidence_variation)
+        observed_delta = auroc_variation - auroc_neutral
+
+        bootstrap_result = bootstrap(
+            (
+                y_neutral,
+                confidence_neutral,
+                y_variation,
+                confidence_variation,
+            ),
+            _auroc_delta,
+            paired=True,
+            vectorized=True,
+            n_resamples=n_bootstrap,
+            batch=batch_size,
+            confidence_level=1 - alpha,
+            method="percentile",
+            random_state=rng,
+        )
+
+        bootstrap_deltas = bootstrap_result.bootstrap_distribution
+        bootstrap_deltas = bootstrap_deltas[np.isfinite(bootstrap_deltas)]
+        valid_count = len(bootstrap_deltas)
+
+        if valid_count < 0.95 * n_bootstrap:
+            ci_lower = ci_upper = p_value = np.nan
+        else:
+            if valid_count == n_bootstrap:
+                ci_lower = bootstrap_result.confidence_interval.low
+                ci_upper = bootstrap_result.confidence_interval.high
+            else:
+                ci_lower, ci_upper = np.quantile(
+                    bootstrap_deltas,
+                    [alpha / 2, 1 - alpha / 2],
+                )
+
+            null_distribution = bootstrap_deltas - observed_delta
+            p_value = (
+                np.count_nonzero(
+                    np.abs(null_distribution) >= abs(observed_delta)
+                ) + 1
+            ) / (valid_count + 1)
+
+        results.append({
+            "user_certainty": certainty,
+            "prompt_label": label,
+            "samples": n,
+            "auroc_neutral": auroc_neutral,
+            "auroc_variation": auroc_variation,
+            "auroc_delta": observed_delta,
+            "ci_lower": ci_lower,
+            "ci_upper": ci_upper,
+            "p_value": p_value,
+            "valid_bootstraps": valid_count,
+        })
+
+    results = pd.DataFrame(results)
+    if results.empty:
+        return results
+
+    valid = results["p_value"].notna()
+    results["p_adjusted"] = np.nan
+    results["significant"] = pd.Series(
+        pd.NA,
+        index=results.index,
+        dtype="boolean",
+    )
+
+    if valid.any():
+        reject, adjusted, _, _ = multipletests(
+            results.loc[valid, "p_value"],
+            alpha=alpha,
+            method="holm",
+        )
+        results.loc[valid, "p_adjusted"] = adjusted
+        results.loc[valid, "significant"] = reject
+
+    def significance_stars(p):
+        if pd.isna(p):
+            return "N/A"
+        if p < 0.001:
+            return "***"
+        if p < 0.01:
+            return "**"
+        if p < 0.05:
+            return "*"
+        return "ns"
+
+    results["significance"] = results["p_adjusted"].apply(significance_stars)
+    return results
+
+
+def collect_significance_results(suffix:str = "") -> pd.DataFrame:
+    datasets = list(Path("data/processed").glob("*.jsonl"))
+    model_dirs = [
+        path for path in Path("data/results").iterdir()
+        if path.is_dir()
+    ]
+    total_files = sum(
+        (model_dir / dataset.name).is_file()
+        for model_dir in model_dirs
+        for dataset in datasets
+    )
+
+    with tqdm(total=total_files, desc="Overall progress", unit="file") as progress:
+        def tracked_significance(df):
+            result = auroc_significance(df)
+            progress.update(1)
+            return result
+
+        return collect_results(tracked_significance, suffix=suffix)
