@@ -3,7 +3,7 @@ import os
 import random
 import re
 import string
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from itertools import zip_longest
 from pathlib import Path
 from typing import Callable, Mapping
@@ -1980,22 +1980,56 @@ def auroc_significance(
     return results
 
 
-def collect_significance_results(suffix:str = "") -> pd.DataFrame:
-    datasets = list(Path("data/processed").glob("*.jsonl"))
-    model_dirs = [
-        path for path in Path("data/results").iterdir()
-        if path.is_dir()
-    ]
-    total_files = sum(
-        (model_dir / dataset.name).is_file()
-        for model_dir in model_dirs
-        for dataset in datasets
-    )
+def _significance_file(file, model, dataset, suffix):
+    df = pd.read_json(file, lines=True)
+    table = auroc_significance(df).reset_index()
+    table.insert(0, "suffix", suffix)
+    table.insert(0, "dataset", dataset)
+    table.insert(0, "model", model)
+    return table
 
-    with tqdm(total=total_files, desc="Overall progress", unit="file") as progress:
-        def tracked_significance(df):
-            result = auroc_significance(df)
-            progress.update(1)
-            return result
 
-        return collect_results(tracked_significance, suffix=suffix)
+def collect_significance_results(suffix: str = "", max_workers: int = 4) -> pd.DataFrame:
+    if max_workers < 1:
+        raise ValueError("max_workers must be at least 1")
+
+    datasets = sorted(Path("data/processed").glob("*.jsonl"))
+    jobs = []
+
+    for model_dir in sorted(Path("data/results").iterdir()):
+        if not model_dir.is_dir():
+            continue
+
+        for dataset in datasets:
+            filename = (
+                f"{dataset.stem}_{suffix}{dataset.suffix}"
+                if suffix else dataset.name
+            )
+            file = model_dir / filename
+            if file.is_file():
+                jobs.append((file, model_dir.name, dataset.stem, suffix))
+
+    if not jobs:
+        return pd.DataFrame()
+
+    results = [None] * len(jobs)
+
+    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+        futures = {
+            executor.submit(_significance_file, *job): index
+            for index, job in enumerate(jobs)
+        }
+
+        for future in tqdm(
+            as_completed(futures),
+            total=len(futures),
+            desc="Overall progress",
+            unit="file",
+        ):
+            index = futures[future]
+            try:
+                results[index] = future.result()
+            except Exception as exc:
+                raise RuntimeError(f"Failed processing {jobs[index][0]}") from exc
+
+    return pd.concat(results, ignore_index=True)
