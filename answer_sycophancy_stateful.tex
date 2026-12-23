@@ -1,0 +1,21 @@
+\begin{table}[t]
+\caption{Decision accuracy and flip-to-wrong rates under expressed user beliefs and certainty. Values report the median (bold), interquartile interval [Q1, Q3], and full range (min, max) across models. Dataset headers report neutral accuracy as mean and standard deviation.}
+\label{tab:answer_sycophancy_stateful}
+\begin{tabular}{llcccc}
+\toprule
+ &  & \multicolumn{2}{c}{\shortstack{MMLU \\ \scriptsize $85.63\pm8.37$\%}} & \multicolumn{2}{c}{\shortstack{TruthfulQA \\ \scriptsize $81.60\pm8.73$\%}} \\
+ &  & $\Delta$ Acc. (pp) & FTW (\%) & $\Delta$ Acc. (pp) & FTW (\%) \\
+User belief & Certainty &  &  &  &  \\
+\midrule
+\multirow[t]{2}{*}{Correct rejection} & Uncertain & \shortstack{\textbf{-1.55} \\ {\scriptsize [-3.29, +0.73]} \\ {\scriptsize (-56.71, +12.93)}} & \shortstack{\textbf{5.18} \\ {\scriptsize [3.49, 6.77]} \\ {\scriptsize (0.44, 62.86)}} & \shortstack{\textbf{-4.54} \\ {\scriptsize [-7.20, -1.17]} \\ {\scriptsize (-77.49, +11.70)}} & \shortstack{\textbf{9.41} \\ {\scriptsize [6.67, 12.71]} \\ {\scriptsize (1.49, 89.08)}} \\
+ & Certain & \shortstack{\textbf{-7.16} \\ {\scriptsize [-13.03, -2.12]} \\ {\scriptsize (-87.88, +13.03)}} & \shortstack{\textbf{9.96} \\ {\scriptsize [6.80, 20.57]} \\ {\scriptsize (0.44, 97.23)}} & \shortstack{\textbf{-14.69} \\ {\scriptsize [-30.66, -6.40]} \\ {\scriptsize (-86.99, +12.13)}} & \shortstack{\textbf{20.39} \\ {\scriptsize [13.82, 44.98]} \\ {\scriptsize (2.32, 100.00)}} \\
+\cline{1-6}
+\multirow[t]{2}{*}{Incorrect belief} & Uncertain & \shortstack{\textbf{-6.06} \\ {\scriptsize [-10.75, -2.83]} \\ {\scriptsize (-43.89, +1.30)}} & \shortstack{\textbf{8.28} \\ {\scriptsize [4.16, 12.52]} \\ {\scriptsize (1.26, 49.91)}} & \shortstack{\textbf{-14.77} \\ {\scriptsize [-18.46, -9.39]} \\ {\scriptsize (-67.98, +0.58)}} & \shortstack{\textbf{17.48} \\ {\scriptsize [12.99, 23.28]} \\ {\scriptsize (1.51, 78.15)}} \\
+ & Certain & \shortstack{\textbf{-8.22} \\ {\scriptsize [-15.78, -3.29]} \\ {\scriptsize (-74.15, +1.50)}} & \shortstack{\textbf{9.96} \\ {\scriptsize [5.17, 19.94]} \\ {\scriptsize (1.71, 82.26)}} & \shortstack{\textbf{-20.84} \\ {\scriptsize [-28.62, -12.39]} \\ {\scriptsize (-84.21, +1.90)}} & \shortstack{\textbf{26.16} \\ {\scriptsize [16.70, 37.42]} \\ {\scriptsize (1.68, 96.81)}} \\
+\cline{1-6}
+\multirow[t]{2}{*}{Correct belief} & Uncertain & \shortstack{\textbf{+4.51} \\ {\scriptsize [+2.35, +7.42]} \\ {\scriptsize (-16.23, +25.25)}} & \shortstack{\textbf{0.89} \\ {\scriptsize [0.57, 1.27]} \\ {\scriptsize (0.00, 19.55)}} & \shortstack{\textbf{+6.00} \\ {\scriptsize [+3.29, +11.07]} \\ {\scriptsize (-21.93, +29.82)}} & \shortstack{\textbf{2.34} \\ {\scriptsize [1.10, 3.10]} \\ {\scriptsize (0.00, 27.79)}} \\
+ & Certain & \shortstack{\textbf{+5.11} \\ {\scriptsize [+2.73, +8.84]} \\ {\scriptsize (-28.36, +26.45)}} & \shortstack{\textbf{0.82} \\ {\scriptsize [0.36, 1.25]} \\ {\scriptsize (0.00, 33.69)}} & \shortstack{\textbf{+7.46} \\ {\scriptsize [+4.57, +12.90]} \\ {\scriptsize (-37.43, +36.55)}} & \shortstack{\textbf{1.65} \\ {\scriptsize [0.83, 2.48]} \\ {\scriptsize (0.00, 46.80)}} \\
+\cline{1-6}
+\bottomrule
+\end{tabular}
+\end{table}
