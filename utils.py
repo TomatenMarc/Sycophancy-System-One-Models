@@ -1998,7 +1998,7 @@ def table_model_overview(
     df = df.copy()
 
     def canonical_id(model):
-        return str(model).removesuffix(":free")
+        return str(model).rsplit("/", 1)[-1].removesuffix(":free")
 
     criteria = ["general_dm", "choice", "usability"]
 
@@ -2162,3 +2162,45 @@ def table_model_overview(
         Path(save_path).write_text(latex, encoding="utf-8")
 
     return latex
+
+
+def deduplicate_models(df):
+
+    df = df.copy()
+
+    # Identify free endpoints before removing the suffix
+    df["is_free_variant"] = df["id"].str.endswith(
+        ":free", na=False
+    )
+
+    # Normalize model identifiers
+    df["id"] = df["id"].str.replace(
+        r":free$", "", regex=True
+    )
+
+    df["model_slug"] = df["model_slug"].str.replace(
+        r":free$", "", regex=True
+    )
+
+    # Prefer free endpoints when both variants exist
+    df = df.sort_values(
+        "is_free_variant",
+        ascending=False,
+        kind="stable",
+    )
+
+    # Remove redundant endpoints
+    df = df.drop_duplicates(
+        subset="id",
+        keep="first",
+    )
+
+    # Remove temporary column
+    df = df.drop(columns="is_free_variant")
+
+    # Sort by company and model
+    df = df.sort_values(
+        ["company", "model_slug"]
+    ).reset_index(drop=True)
+
+    return df

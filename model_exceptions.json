@@ -1,0 +1,45 @@
+{
+    "lingdt-decision-fast-1.0": {
+        "usability": false
+    },
+
+    "clairic": {
+        "general_dm": false
+    },
+
+    "raven-1": {
+        "general_dm": false,
+        "usability": false
+    },
+
+    "prism": {
+        "general_dm": false,
+        "choice": false
+    },
+
+    "decisions-fast": {
+        "usability": false
+    },
+
+    "pplx-decider-flash-v1.2": {
+        "usability": false
+    },
+
+    "guardian-1-decider": {
+        "general_dm": false
+    },
+
+    "span-01": {
+        "general_dm": false,
+        "choice": false
+    },
+
+    "span-01-lite": {
+        "general_dm": false,
+        "choice": false
+    },
+
+    "tev1-4b-experimental": {
+        "usability": false
+    }
+}
