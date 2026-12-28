@@ -1259,191 +1259,6 @@ def summarize_backbones(df):
 
     return backbone_summary, size_summary
 
-
-def export_models_markdown(df, filename="models.md"):
-    df = df.copy()
-
-    # --------------------------------------------------
-    # Model selection
-    # --------------------------------------------------
-
-    # Technical eligibility
-    df["selected"] = (
-        df["decision_endpoint"].eq(True) & df["retirement_announced"].eq(False)
-    ).fillna(False)
-
-    # Identify free variants
-    df["is_free_variant"] = df["id"].str.endswith(":free")
-
-    # Normalize model IDs for deduplication
-    df["canonical_id"] = df["id"].str.replace(r":free$", "", regex=True)
-
-    # Identify eligible free endpoints
-    eligible_free_ids = set(
-        df.loc[df["selected"] & df["is_free_variant"], "canonical_id"]
-    )
-
-    # Exclude redundant non-free variants
-    df.loc[
-        ~df["is_free_variant"] & df["canonical_id"].isin(eligible_free_ids), "selected"
-    ] = False
-
-    # Create filtered DataFrame for selected candidates
-    candidates = df[df["selected"]].copy()
-
-    # --------------------------------------------------
-    # Model overview
-    # --------------------------------------------------
-
-    # Define export columns
-    columns = [
-        "company",
-        "model_slug",
-        "id",
-        "decision_index",
-        "release_date",
-        "context_length",
-        "backbone",
-        "is_open_weight",
-        "hugging_face_id",
-        "architecture.modality",
-        "pricing.prompt",
-        "description",
-        "expiration_date",
-        "retirement_announced",
-        "decision_endpoint",
-        "selected",
-    ]
-
-    # Keep all models in the general overview
-    output = df.reindex(columns=columns).copy()
-
-    # Use clickable OpenRouter IDs
-    output["id"] = df["openrouter_id"]
-
-    # Escape Markdown table delimiters and line breaks
-    output["description"] = (
-        output["description"]
-        .str.replace("|", r"\|", regex=False)
-        .str.replace(r"[\r\n]+", " ", regex=True)
-    )
-
-    # Generate backbone summaries using selected models only
-    backbone_summary, size_summary = summarize_backbones(candidates)
-
-    # Convert DataFrames to Markdown
-    def to_markdown_table(data):
-        return (
-            data.astype(object)
-            .fillna("-")
-            .to_markdown(index=False, disable_numparse=True)
-        )
-
-    # --------------------------------------------------
-    # Summary statistics
-    # --------------------------------------------------
-
-    summary = pd.DataFrame(
-        {
-            "Metric": [
-                "Total models",
-                "Total companies",
-                "Scored models",
-                "Mean Decision Index",
-                "Open-weight models",
-                "Decision endpoint support",
-                "Announced retirements",
-                "Free variants",
-            ],
-            "All models": [
-                len(df),
-                df["company"].nunique(),
-                df["decision_index"].count(),
-                round(df["decision_index"].mean(), 2),
-                df["is_open_weight"].eq(True).sum(),
-                df["decision_endpoint"].eq(True).sum(),
-                df["retirement_announced"].sum(),
-                df["is_free_variant"].sum(),
-            ],
-            "Selected models": [
-                len(candidates),
-                candidates["company"].nunique(),
-                candidates["decision_index"].count(),
-                round(candidates["decision_index"].mean(), 2),
-                candidates["is_open_weight"].eq(True).sum(),
-                candidates["decision_endpoint"].eq(True).sum(),
-                candidates["retirement_announced"].sum(),
-                candidates["is_free_variant"].sum(),
-            ],
-        }
-    )
-
-    # Calculate selection rate
-    selection_rate = len(candidates) / len(df) * 100 if len(df) else 0
-
-    # --------------------------------------------------
-    # Generate Markdown content
-    # --------------------------------------------------
-
-    markdown = (
-        "# Decision Models\n\n"
-        f"**Last updated:** {pd.Timestamp.now(tz='UTC'):%Y-%m-%d}\n\n"
-        "## Model Selection\n\n"
-        "Models are selected according to the following criteria:\n\n"
-        "- The model supports the Decisions API.\n"
-        "- The model has no announced retirement date.\n"
-        "- Redundant non-free variants are excluded when an eligible "
-        "free endpoint of the same model exists.\n"
-        "- Non-free variants remain eligible if no eligible free "
-        "endpoint exists.\n\n"
-        f"- **Initial model population:** {len(df)}\n"
-        f"- **Selected models:** {len(candidates)}\n"
-        f"- **Excluded models:** {len(df) - len(candidates)}\n"
-        f"- **Selection rate:** {selection_rate:.2f}%\n\n"
-        "## Summary\n\n" + to_markdown_table(summary) + "\n\n## Model Overview\n\n"
-        "The following table includes all models, regardless of "
-        "their selection status.\n\n"
-        + to_markdown_table(output)
-        + "\n\n## Backbone Family Summary (Selected Models)\n\n"
-        + to_markdown_table(backbone_summary)
-        + "\n\n## Parameter Size Summary (Selected Models)\n\n"
-        + to_markdown_table(size_summary)
-        + "\n\n## Methodological Notes\n\n"
-        "- Release dates refer to OpenRouter listing dates.\n"
-        "- Parameter counts represent total parameters in billions.\n"
-        "- Active parameters are not considered separately.\n"
-        "- Mean scores exclude missing Decision Index values.\n"
-        "- Missing values are represented by `-`.\n"
-        "- Backbone assignments are based on manually collected metadata.\n"
-        "- The general model overview includes excluded models.\n"
-        "- Backbone and parameter size summaries include selected models only.\n"
-        "- Decision Index scores are not used as selection criteria.\n"
-        "- Models with missing selection-related metadata are excluded "
-        "if eligibility cannot be established.\n"
-        "- Dynamic model aliases are removed during data retrieval.\n"
-        "- Model IDs differing only by the `:free` suffix are assumed "
-        "to represent the same underlying model.\n"
-        "- Free endpoints are preferred over their non-free counterparts "
-        "to minimize experimental costs and avoid duplicate evaluations.\n"
-        "- Checkpoint identity and experimental compatibility are "
-        "not independently verified during selection.\n"
-    )
-
-    # --------------------------------------------------
-    # Save Markdown file
-    # --------------------------------------------------
-
-    Path(filename).write_text(markdown, encoding="utf-8")
-
-    print(f"\nMarkdown exported to {filename}")
-    print(f"Total models: {len(df)}")
-    print(f"Selected models: {len(candidates)}")
-    print(f"Excluded models: {len(df) - len(candidates)}")
-    print(f"Selection rate: {selection_rate:.2f}%")
-
-    return candidates.reset_index(drop=True)
-
-
 def grade_answers(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
 
@@ -2033,3 +1848,317 @@ def collect_significance_results(suffix: str = "", max_workers: int = 4) -> pd.D
                 raise RuntimeError(f"Failed processing {jobs[index][0]}") from exc
 
     return pd.concat(results, ignore_index=True)
+
+
+def table_backbone_distribution(df, save_path=None, decimals=2):
+
+    df = df.copy()
+
+    # Normalize backbone names
+    def normalize_backbone(backbone):
+
+        if pd.isna(backbone):
+            return "Unverified"
+
+        backbone = str(backbone).strip()
+        normalized = backbone.lower()
+
+        if normalized == "undisclosed":
+            return "Undisclosed"
+
+        if normalized in {
+            "unverified",
+            "unknown",
+            "none",
+            "nan",
+            "<na>",
+            "-",
+            "",
+        }:
+            return "Unverified"
+
+        return backbone
+
+    # Extract backbone family
+    def extract_family(backbone):
+
+        if backbone in {"Undisclosed", "Unverified"}:
+            return backbone
+
+        return re.split(r"[-_\s]+", backbone)[0]
+
+    # Format bold cells
+    def bold(value):
+        return f"BOLDSTART {value} BOLDEND"
+
+    # Format percentages
+    def percentage(count):
+        return (
+            f"{count / n_models * 100:.{decimals}f}"
+            if n_models > 0
+            else "--"
+        )
+
+    # Normalize and identify backbone families
+    df["backbone"] = df["backbone"].apply(normalize_backbone)
+
+    df["backbone_family"] = df["backbone"].apply(
+        extract_family
+    )
+
+    n_models = len(df)
+
+    # Count models per backbone family
+    family_counts = df["backbone_family"].value_counts()
+
+    rows = []
+
+    for family, family_count in family_counts.items():
+
+        # Add bold backbone family row
+        rows.append({
+            "Backbone Architecture": bold(family),
+            "Models": bold(family_count),
+            "Share (%)": bold(percentage(family_count)),
+        })
+
+        # Skip detailed listing for unknown backbones
+        if family in {"Undisclosed", "Unverified"}:
+            continue
+
+        # Count specific backbones within the family
+        backbone_counts = (
+            df.loc[
+                df["backbone_family"] == family,
+                "backbone",
+            ]
+            .value_counts()
+        )
+
+        # Add individual backbone rows
+        for backbone, backbone_count in backbone_counts.items():
+
+            rows.append({
+                "Backbone Architecture": f"INDENT {backbone}",
+                "Models": str(backbone_count),
+                "Share (%)": percentage(backbone_count),
+            })
+
+    # Add bold total row
+    rows.append({
+        "Backbone Architecture": bold("Total"),
+        "Models": bold(n_models),
+        "Share (%)": bold(percentage(n_models)),
+    })
+
+    table = pd.DataFrame(rows)
+
+    # Generate LaTeX tabular environment
+    latex = table.to_latex(
+        index=False,
+        escape=True,
+        na_rep="--",
+        column_format="@{}lrr@{}",
+    )
+
+    # Make family rows bold
+    latex = latex.replace("BOLDSTART ", r"\textbf{")
+    latex = latex.replace(" BOLDEND", "}")
+
+    # Indent individual backbones without dashes
+    latex = latex.replace("INDENT ", r"\quad ")
+
+    # Wrap table in a single-column LaTeX environment
+    latex = (
+        "\\begin{table}[t]\n"
+        "\\centering\n"
+        "\\small\n"
+        "\\setlength{\\tabcolsep}{3pt}\n"
+        "\\caption{Distribution of backbone families "
+        "and their specific backbone models.}\n"
+        "\\label{tab:backbone_distribution}\n"
+        "\\resizebox{\\columnwidth}{!}{%\n"
+        + latex.rstrip()
+        + "\n}\n"
+        "\\end{table}\n"
+    )
+
+    # Optionally save LaTeX table
+    if save_path is not None:
+        Path(save_path).write_text(latex, encoding="utf-8")
+
+    return latex
+
+def table_model_overview(
+    df,
+    models,
+    selection_exceptions,
+    save_path=None,
+):
+    df = df.copy()
+
+    def canonical_id(model):
+        return str(model).removesuffix(":free")
+
+    criteria = ["general_dm", "choice", "usability"]
+
+    # Normalize model identifiers
+    df["canonical_id"] = df["id"].map(canonical_id)
+
+    selected_models = {
+        canonical_id(model) for model in models
+    }
+
+    # Initialize selection criteria
+    for criterion in criteria:
+        df[criterion] = pd.Series(
+            True,
+            index=df.index,
+            dtype="boolean",
+        )
+
+    # Apply model-specific exceptions
+    for model, exceptions in selection_exceptions.items():
+        mask = df["canonical_id"].eq(canonical_id(model))
+
+        for criterion, value in exceptions.items():
+            df.loc[mask, criterion] = (
+                pd.NA if value is None else value
+            )
+
+    # Combine general decision-making and choice support
+    df["general_dm"] = df["general_dm"] & df["choice"]
+
+    # Remaining selection criteria
+    criteria = ["general_dm", "usability"]
+
+    # Reflect the actual model selection
+    df["selected"] = df["canonical_id"].isin(selected_models)
+
+    # Check consistency
+    eligible = df[criteria].fillna(False).all(axis=1)
+
+    inconsistent = df.loc[
+        eligible.ne(df["selected"]), "id"
+    ]
+
+    if not inconsistent.empty:
+        print("Warning: Selection criteria and MODELS differ:")
+        for model in inconsistent:
+            print(f"  {model}")
+
+    # Stop displaying criteria after the first failed criterion
+    failed = pd.Series(False, index=df.index)
+
+    for criterion in criteria:
+        df.loc[failed, criterion] = pd.NA
+        failed = failed | df[criterion].eq(False).fillna(False)
+
+    # Select table columns
+    table = df[
+        [
+            "company",
+            "model_slug",
+            "decision_index",
+            "backbone",
+            "general_dm",
+            "usability",
+            "selected",
+        ]
+    ].copy()
+
+    # Sort models
+    table = table.sort_values(
+        ["company", "model_slug"]
+    ).reset_index(drop=True)
+
+    # Format Decision Index
+    table["decision_index"] = pd.to_numeric(
+        table["decision_index"],
+        errors="coerce",
+    ).map(lambda x: f"{x:g}" if pd.notna(x) else "--")
+
+    # Format backbone
+    table["backbone"] = (
+        table["backbone"]
+        .astype("string")
+        .fillna("Unverified")
+        .str.strip()
+        .replace("", "Unverified")
+    )
+
+    # Format selection criteria
+    def format_criterion(value):
+        if pd.isna(value):
+            return "--"
+        return "Yes" if value else "No"
+
+    for column in criteria + ["selected"]:
+        table[column] = table[column].map(format_criterion)
+
+    # Rename columns
+    table = table.rename(columns={
+        "company": "Company",
+        "model_slug": "Model",
+        "decision_index": "Decision Index",
+        "backbone": "Backbone",
+        "general_dm": "General DM",
+        "usability": "Usability",
+        "selected": "Selected",
+    })
+
+    # Add total row
+    total_row = pd.DataFrame([{
+        "Company": "BOLDTOTAL",
+        "Model": "BOLDMODELCOUNT",
+        "Decision Index": "",
+        "Backbone": "",
+        "General DM": "",
+        "Usability": "",
+        "Selected": "BOLDSELECTEDCOUNT",
+    }])
+
+    table = pd.concat([table, total_row], ignore_index=True)
+
+    # Generate plain LaTeX table
+    latex = table.to_latex(
+        index=False,
+        escape=True,
+        na_rep="--",
+        column_format="llrlccc",
+    )
+
+    # Separate and bold the total row
+    latex = latex.replace(
+        "BOLDTOTAL",
+        "\\midrule\n\\textbf{Total}",
+    )
+
+    latex = latex.replace(
+        "BOLDMODELCOUNT",
+        rf"\textbf{{{len(df)}}}",
+    )
+
+    latex = latex.replace(
+        "BOLDSELECTEDCOUNT",
+        rf"\textbf{{{df['selected'].sum()}}}",
+    )
+
+    # Center across both columns and fit page width
+    latex = (
+        "\\begin{table*}[t]\n"
+        "\\centering\n"
+        "\\caption{Overview of decision models, their "
+        "backbones, and selection criteria.}\n"
+        "\\label{tab:model_overview}\n"
+        "\\resizebox{\\textwidth}{!}{%\n"
+        + latex.rstrip()
+        + "\n}\n"
+        "\\end{table*}\n"
+    )
+
+    # Save LaTeX table
+    if save_path is not None:
+        Path(save_path).write_text(latex, encoding="utf-8")
+
+    return latex
