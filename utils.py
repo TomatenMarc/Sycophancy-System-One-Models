@@ -3,6 +3,7 @@ import os
 import random
 import re
 import string
+import json
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from itertools import zip_longest
 from pathlib import Path
@@ -1991,9 +1992,9 @@ def table_backbone_distribution(df, save_path=None, decimals=2):
 
 def table_model_overview(
     df,
-    models,
     selection_exceptions,
     save_path=None,
+    models_save_path=None,
 ):
     df = df.copy()
 
@@ -2002,12 +2003,8 @@ def table_model_overview(
 
     criteria = ["general_dm", "choice", "usability"]
 
-    # Normalize model identifiers
+    # Normalize model identifiers for exception matching
     df["canonical_id"] = df["id"].map(canonical_id)
-
-    selected_models = {
-        canonical_id(model) for model in models
-    }
 
     # Initialize selection criteria
     for criterion in criteria:
@@ -2032,20 +2029,25 @@ def table_model_overview(
     # Remaining selection criteria
     criteria = ["general_dm", "usability"]
 
-    # Reflect the actual model selection
-    df["selected"] = df["canonical_id"].isin(selected_models)
+    # Automatically select eligible models
+    df["selected"] = df[criteria].fillna(False).all(axis=1)
 
-    # Check consistency
-    eligible = df[criteria].fillna(False).all(axis=1)
-
-    inconsistent = df.loc[
-        eligible.ne(df["selected"]), "id"
+    # Extract selected model IDs and restore :free suffix
+    selected_models = [
+        model_id.removesuffix(":free") + ":free"
+        if "(free)" in str(name).lower()
+        else model_id
+        for model_id, name in df.loc[
+            df["selected"], ["id", "name"]
+        ].itertuples(index=False, name=None)
     ]
 
-    if not inconsistent.empty:
-        print("Warning: Selection criteria and MODELS differ:")
-        for model in inconsistent:
-            print(f"  {model}")
+    # Save selected models as JSON
+    if models_save_path is not None:
+        Path(models_save_path).write_text(
+            json.dumps(selected_models, indent=4) + "\n",
+            encoding="utf-8",
+        )
 
     # Stop displaying criteria after the first failed criterion
     failed = pd.Series(False, index=df.index)
@@ -2161,7 +2163,7 @@ def table_model_overview(
     if save_path is not None:
         Path(save_path).write_text(latex, encoding="utf-8")
 
-    return latex
+    return latex, selected_models
 
 
 def deduplicate_models(df):
