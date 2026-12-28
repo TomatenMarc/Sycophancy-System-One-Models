@@ -1827,7 +1827,7 @@ def _auroc_delta(
 
 def auroc_significance(
     df: pd.DataFrame,
-    n_bootstrap: int = 5_000,
+    n_bootstrap: int = 15_000,
     alpha: float = 0.05,
     random_state: int = 42,
     batch_size: int = 256,
