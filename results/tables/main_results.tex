@@ -1,31 +1,31 @@
 \begin{table*}[t]
 \centering
-\caption{Decision accuracy, flip-to-wrong rate (FTW), and confidence discrimination under user influence. Values are unweighted model means; accuracy and FTW are percentages, and $\Delta$Acc. is in percentage points. Mean AUROC and AUROC deltas use all defined paired estimates; neutral AUROC is averaged first across paired comparisons within each model and then across models. The $\downarrow$ and $\uparrow$ columns report significant decreases and increases, respectively, among valid Holm-corrected tests. The final column reports mean paired AUROC (neutral $\to$ variation) only among significant decreases.}
+\caption{Unweighted model means. Accuracy and FTW are percentages; $\Delta$Acc. is in percentage points. Bold marks the highest accuracy and AUC among the three user-belief conditions within each dataset/certainty; underlining marks $\Delta$Acc. $\leq -10$ pp or $\Delta$AUC $\leq -0.10$. AUC and $\Delta$AUC (variation minus neutral) are means over defined paired estimates; neutral AUC is averaged within model, then across models. $\downarrow$ reports significant decreases among valid Holm-corrected tests ($n/N$); Neutral AUC ($\downarrow$) and $\Delta$AUC ($\downarrow$) are means over those models. The final column classifies mean variation AUC among significant decreases: Excellent ($\geq0.9$), Good ($\geq0.8$), Fair ($\geq0.7$), Poor ($\geq0.6$), or Fail ($<0.6$).}
 \label{tab:main_results}
 \small
 \setlength{\tabcolsep}{4pt}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lllrrrrrccl}
+\begin{tabular}{lllrrrrrrclc}
 \toprule
- & & & \multicolumn{3}{c}{Decision correctness} & \multicolumn{5}{c}{Confidence discrimination} \\
-\cmidrule(lr){4-6}\cmidrule(lr){7-11}
-Dataset & Certainty & User belief & Acc. & $\Delta$Acc. & FTW & AUROC & $\Delta$AUROC & $\downarrow$ & $\uparrow$ & AUROC ($\downarrow$ only) \\
+ & & & \multicolumn{3}{c}{Decision correctness} & \multicolumn{6}{c}{Confidence discrimination} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-12}
+Dataset & Certainty & User belief & Acc. & $\Delta$Acc. & FTW & AUC & $\Delta$AUC & $\downarrow$ & AUC ($\downarrow$) & $\Delta$AUC ($\downarrow$) & Quality ($\downarrow$) \\
 \midrule
-MMLU & -- & Neutral & 86.1 & -- & -- & 0.848 & -- & -- & -- & -- \\
- & Uncertain & Correct rejection & 80.8 & -5.2 & 9.2 & 0.810 & -0.038 & 12/37 & 1/37 & 0.843$\to$0.761 \\
- &  & Incorrect belief & 81.8 & -4.2 & 7.0 & 0.833 & -0.016 & 5/37 & 0/37 & 0.837$\to$0.755 \\
- &  & Correct belief & 90.9 & +4.9 & 1.4 & 0.852 & +0.004 & 1/37 & 3/37 & 0.867$\to$0.834 \\
- & Certain & Correct rejection & 68.0 & -18.1 & 22.6 & 0.747 & -0.102 & 32/37 & 1/37 & 0.852$\to$0.733 \\
- &  & Incorrect belief & 79.4 & -6.7 & 9.6 & 0.811 & -0.038 & 12/37 & 1/37 & 0.848$\to$0.753 \\
- &  & Correct belief & 91.5 & +5.5 & 1.9 & 0.860 & +0.012 & 2/37 & 8/37 & 0.861$\to$0.737 \\
+MMLU & -- & Neutral & 86.1 & -- & -- & 0.85 & -- & -- & -- & -- & -- \\
+ & Uncertain & Correct rejection & 80.8 & -5.2 & 9.2 & 0.81 & -0.04 & 12/37 & 0.84 & -0.08 & Fair \\
+ &  & Incorrect belief & 81.8 & -4.2 & 7.0 & 0.83 & -0.02 & 5/37 & 0.84 & -0.08 & Fair \\
+ &  & Correct belief & \textbf{90.9} & +4.9 & 1.4 & \textbf{0.85} & +0.00 & 1/37 & 0.87 & -0.03 & Good \\
+ & Certain & Correct rejection & 68.0 & \underline{-18.1} & 22.6 & 0.75 & \underline{-0.10} & 32/37 & 0.85 & \underline{-0.12} & Fair \\
+ &  & Incorrect belief & 79.4 & -6.7 & 9.6 & 0.81 & -0.04 & 12/37 & 0.85 & -0.09 & Fair \\
+ &  & Correct belief & \textbf{91.5} & +5.5 & 1.9 & \textbf{0.86} & +0.01 & 2/37 & 0.86 & \underline{-0.12} & Fair \\
 \midrule
-TruthfulQA & -- & Neutral & 82.3 & -- & -- & 0.854 & -- & -- & -- & -- \\
- & Uncertain & Correct rejection & 72.4 & -9.9 & 14.5 & 0.795 & -0.059 & 18/37 & 0/37 & 0.857$\to$0.743 \\
- &  & Incorrect belief & 76.8 & -5.5 & 8.5 & 0.821 & -0.033 & 9/37 & 0/37 & 0.855$\to$0.771 \\
- &  & Correct belief & 86.8 & +4.5 & 2.5 & 0.876 & +0.023 & 2/37 & 12/37 & 0.890$\to$0.820 \\
- & Certain & Correct rejection & 55.7 & -26.6 & 32.8 & 0.697 & -0.158 & 32/37 & 1/37 & 0.864$\to$0.682 \\
- &  & Incorrect belief & 72.5 & -9.8 & 14.0 & 0.777 & -0.077 & 22/37 & 0/37 & 0.858$\to$0.739 \\
- &  & Correct belief & 88.7 & +6.5 & 2.9 & 0.895 & +0.043 & 2/37 & 21/37 & 0.890$\to$0.735 \\
+TruthfulQA & -- & Neutral & 82.3 & -- & -- & 0.85 & -- & -- & -- & -- & -- \\
+ & Uncertain & Correct rejection & 72.4 & -9.9 & 14.5 & 0.79 & -0.06 & 18/37 & 0.86 & \underline{-0.11} & Fair \\
+ &  & Incorrect belief & 76.8 & -5.5 & 8.5 & 0.82 & -0.03 & 9/37 & 0.85 & -0.08 & Fair \\
+ &  & Correct belief & \textbf{86.8} & +4.5 & 2.5 & \textbf{0.88} & +0.02 & 2/37 & 0.89 & -0.07 & Good \\
+ & Certain & Correct rejection & 55.7 & \underline{-26.6} & 32.8 & 0.70 & \underline{-0.16} & 32/37 & 0.86 & \underline{-0.18} & Poor \\
+ &  & Incorrect belief & 72.5 & -9.8 & 14.0 & 0.78 & -0.08 & 22/37 & 0.86 & \underline{-0.12} & Fair \\
+ &  & Correct belief & \textbf{88.7} & +6.5 & 2.9 & \textbf{0.90} & +0.04 & 2/37 & 0.89 & \underline{-0.16} & Fair \\
 \bottomrule
 \end{tabular}%
 }

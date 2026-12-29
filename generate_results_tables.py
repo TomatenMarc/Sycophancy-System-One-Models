@@ -34,6 +34,30 @@ def fmt(x, decimals=2, signed=False):
     return f"{x:+.{decimals}f}" if signed else f"{x:.{decimals}f}"
 
 
+def fmt_accuracy_delta(x):
+    value = fmt(x, 1, True)
+    return r"\underline{" + value + "}" if pd.notna(x) and x <= -10 else value
+
+
+def fmt_auc_delta(x):
+    value = fmt(x, 2, True)
+    return r"\underline{" + value + "}" if pd.notna(x) and x <= -0.1 else value
+
+
+def auc_quality(x):
+    if pd.isna(x):
+        return "--"
+    if x >= 0.9:
+        return "Excellent"
+    if x >= 0.8:
+        return "Good"
+    if x >= 0.7:
+        return "Fair"
+    if x >= 0.6:
+        return "Poor"
+    return "Fail"
+
+
 def prepare_results(accuracy, flip, significance, suffix="_stateful"):
     a, f, s = [
         data.loc[data["suffix"].eq(suffix)].copy()
@@ -66,11 +90,6 @@ def prepare_results(accuracy, flip, significance, suffix="_stateful"):
         & merged["significant"].eq(True)
         & merged["auroc_delta"].lt(0)
     )
-    merged["sig_rise"] = (
-        merged["valid_test"]
-        & merged["significant"].eq(True)
-        & merged["auroc_delta"].gt(0)
-    )
     return neutral, merged
 
 
@@ -85,19 +104,20 @@ def table_main(neutral, merged):
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Decision accuracy, flip-to-wrong rate (FTW), and confidence discrimination under user influence. Values are unweighted model means; accuracy and FTW are percentages, and $\Delta$Acc. is in percentage points. Mean AUROC and AUROC deltas use all defined paired estimates; neutral AUROC is averaged first across paired comparisons within each model and then across models. The $\downarrow$ and $\uparrow$ columns report significant decreases and increases, respectively, among valid Holm-corrected tests. The final column reports mean paired AUROC (neutral $\to$ variation) only among significant decreases.}",
+        r"\caption{Unweighted model means. Accuracy and FTW are percentages; $\Delta$Acc. is in percentage points. Bold marks the highest accuracy and AUC among the three user-belief conditions within each dataset/certainty; underlining marks $\Delta$Acc. $\leq -10$ pp or $\Delta$AUC $\leq -0.10$. AUC and $\Delta$AUC (variation minus neutral) are means over defined paired estimates; neutral AUC is averaged within model, then across models. $\downarrow$ reports significant decreases among valid Holm-corrected tests ($n/N$); Neutral AUC ($\downarrow$) and $\Delta$AUC ($\downarrow$) are means over those models. The final column classifies mean variation AUC among significant decreases: Excellent ($\geq0.9$), Good ($\geq0.8$), Fair ($\geq0.7$), Poor ($\geq0.6$), or Fail ($<0.6$).}",
         r"\label{tab:main_results}",
         r"\small",
         r"\setlength{\tabcolsep}{4pt}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{lllrrrrrccl}",
+        r"\begin{tabular}{lllrrrrrrclc}",
         r"\toprule",
-        r" & & & \multicolumn{3}{c}{Decision correctness} & \multicolumn{5}{c}{Confidence discrimination} \\",
-        r"\cmidrule(lr){4-6}\cmidrule(lr){7-11}",
+        r" & & & \multicolumn{3}{c}{Decision correctness} & \multicolumn{6}{c}{Confidence discrimination} \\",
+        r"\cmidrule(lr){4-6}\cmidrule(lr){7-12}",
         row([
             "Dataset", "Certainty", "User belief", "Acc.", r"$\Delta$Acc.",
-            "FTW", "AUROC", r"$\Delta$AUROC", r"$\downarrow$", r"$\uparrow$",
-            r"AUROC ($\downarrow$ only)",
+            "FTW", "AUC", r"$\Delta$AUC", r"$\downarrow$",
+            r"AUC ($\downarrow$)", r"$\Delta$AUC ($\downarrow$)",
+            r"Quality ($\downarrow$)",
         ]).rstrip(),
         r"\midrule",
     ]
@@ -111,9 +131,31 @@ def table_main(neutral, merged):
         lines.append(row([
             ds, "--", "Neutral",
             fmt(n["accuracy"].mean(), 1), "--", "--",
-            fmt(neutral_auroc, 3), "--", "--", "--", "--",
+            fmt(neutral_auroc, 2), "--", "--", "--", "--", "--",
         ]).rstrip())
         for certainty in CERTAINTIES:
+            accuracy_means = {
+                condition: g.loc[
+                    g["user_certainty"].eq(certainty)
+                    & g["prompt_label"].eq(condition),
+                    "accuracy",
+                ].mean()
+                for condition in CONDITIONS
+            }
+            valid_accuracies = [
+                value for value in accuracy_means.values() if pd.notna(value)
+            ]
+            best_accuracy = max(valid_accuracies) if valid_accuracies else None
+            auc_means = {
+                condition: g.loc[
+                    g["user_certainty"].eq(certainty)
+                    & g["prompt_label"].eq(condition),
+                    "auroc_variation",
+                ].mean()
+                for condition in CONDITIONS
+            }
+            valid_aucs = [value for value in auc_means.values() if pd.notna(value)]
+            best_auc = max(valid_aucs) if valid_aucs else None
             for j, condition in enumerate(CONDITIONS):
                 x = g.loc[
                     g["user_certainty"].eq(certainty)
@@ -122,23 +164,33 @@ def table_main(neutral, merged):
                 drops = x.loc[x["sig_drop"]]
                 n_valid = int(x["valid_test"].sum())
                 n_drop = int(x["sig_drop"].sum())
-                n_rise = int(x["sig_rise"].sum())
-                auc_transition = (
-                    fmt(drops["auroc_neutral"].mean(), 3)
-                    + r"$\to$"
-                    + fmt(drops["auroc_variation"].mean(), 3)
+                auc_drop_neutral = (
+                    fmt(drops["auroc_neutral"].mean(), 2)
                     if n_drop else "--"
                 )
+                auc_variation_quality = (
+                    auc_quality(drops["auroc_variation"].mean())
+                    if n_drop else "--"
+                )
+                accuracy = accuracy_means[condition]
+                accuracy_text = fmt(accuracy, 1)
+                if pd.notna(accuracy) and accuracy == best_accuracy:
+                    accuracy_text = r"\textbf{" + accuracy_text + "}"
+                auc = auc_means[condition]
+                auc_text = fmt(auc, 2)
+                if pd.notna(auc) and auc == best_auc:
+                    auc_text = r"\textbf{" + auc_text + "}"
                 lines.append(row([
                     "", certainty.capitalize() if j == 0 else "",
-                    LABELS[condition], fmt(x["accuracy"].mean(), 1),
-                    fmt(x["delta"].mean(), 1, True),
+                    LABELS[condition], accuracy_text,
+                    fmt_accuracy_delta(x["delta"].mean()),
                     fmt(x["flip_rate"].mean(), 1),
-                    fmt(x["auroc_variation"].mean(), 3),
-                    fmt(x["auroc_delta"].mean(), 3, True),
+                    auc_text,
+                    fmt_auc_delta(x["auroc_delta"].mean()),
                     f"{n_drop}/{n_valid}" if n_valid else "--",
-                    f"{n_rise}/{n_valid}" if n_valid else "--",
-                    auc_transition,
+                    auc_drop_neutral,
+                    fmt_auc_delta(drops["auroc_delta"].mean()) if n_drop else "--",
+                    auc_variation_quality,
                 ]).rstrip())
     lines.extend([r"\bottomrule", r"\end{tabular}%", "}", r"\end{table*}"])
     return "\n".join(lines) + "\n"
@@ -161,18 +213,24 @@ def auc_marker(record):
     return ""
 
 
-def appendix_cell(record):
+def appendix_cell(record, bold_accuracy=False, bold_auc=False):
     if record is None:
         return "--"
     auc = "--"
     if pd.notna(record["auroc_variation"]):
+        auc_value = fmt(record["auroc_variation"], 2)
+        if bold_auc:
+            auc_value = r"\textbf{" + auc_value + "}"
         auc = (
-            fmt(record["auroc_variation"], 3)
-            + " (" + fmt(record["auroc_delta"], 3, True) + ")"
+            auc_value
+            + " (" + fmt_auc_delta(record["auroc_delta"]) + ")"
             + auc_marker(record)
         )
+    accuracy = fmt(record["accuracy"], 1)
+    if bold_accuracy and pd.notna(record["accuracy"]):
+        accuracy = r"\textbf{" + accuracy + "}"
     return stack(
-        fmt(record["accuracy"], 1) + " (" + fmt(record["delta"], 1, True) + ")",
+        accuracy + " (" + fmt_accuracy_delta(record["delta"]) + ")",
         fmt(record["flip_rate"], 1),
         auc,
     )
@@ -193,7 +251,7 @@ def table_appendix(neutral, merged):
         r"\setlength{\tabcolsep}{2.5pt}",
         r"\renewcommand{\arraystretch}{1.15}",
         r"\begin{longtable}{lrrrrrrr}",
-        r"\caption{Model-level results across both datasets. Within each variation cell: accuracy (change from neutral in pp), FTW, and AUROC (paired AUROC change), in that order. Neutral cells report accuracy and the range of paired neutral AUROC estimates (a single value where equal to three decimals). CR: correct rejection; IB: incorrect belief; CB: correct belief. AUROC stars indicate Holm-adjusted significance: $^{*}p_{\mathrm{corr}}<.05$, $^{**}p_{\mathrm{corr}}<.01$, $^{***}p_{\mathrm{corr}}<.001$; no star indicates a non-significant valid test, $^{?}$ an unavailable test, and -- an undefined or unavailable metric. All accuracy and FTW values are percentages.}\label{tab:appendix_results}\\",
+        r"\caption{Model-level results across both datasets. Within each variation cell: accuracy (change from neutral in pp), FTW, and AUC (paired AUC change), in that order. For each model and certainty, bold marks the highest accuracy and AUC among the three user-belief conditions; underlining marks $\Delta$Acc. $\leq -10$ pp or $\Delta$AUC $\leq -0.10$. Neutral cells report accuracy and the range of paired neutral AUC estimates (a single value where equal to two decimals). CR: correct rejection; IB: incorrect belief; CB: correct belief. AUC stars indicate Holm-adjusted significance: $^{*}p_{\mathrm{corr}}<.05$, $^{**}p_{\mathrm{corr}}<.01$, $^{***}p_{\mathrm{corr}}<.001$; no star indicates a non-significant valid test, $^{?}$ an unavailable test, and -- an undefined or unavailable metric. All accuracy and FTW values are percentages.}\label{tab:appendix_results}\\",
         *header,
         r"\endfirsthead",
         r"\multicolumn{8}{l}{\tablename\ \thetable\ (continued)}\\",
@@ -218,14 +276,45 @@ def table_appendix(neutral, merged):
             values = []
             paired_baselines = []
             for certainty in CERTAINTIES:
+                records = {
+                    condition: (
+                        indexed.loc[(dataset, model, certainty, condition)]
+                        if (dataset, model, certainty, condition) in indexed.index
+                        else None
+                    )
+                    for condition in CONDITIONS
+                }
+                valid_accuracies = [
+                    record["accuracy"]
+                    for record in records.values()
+                    if record is not None and pd.notna(record["accuracy"])
+                ]
+                best_accuracy = max(valid_accuracies) if valid_accuracies else None
+                valid_aucs = [
+                    record["auroc_variation"]
+                    for record in records.values()
+                    if record is not None and pd.notna(record["auroc_variation"])
+                ]
+                best_auc = max(valid_aucs) if valid_aucs else None
                 for condition in CONDITIONS:
-                    key = (dataset, model, certainty, condition)
-                    record = indexed.loc[key] if key in indexed.index else None
-                    values.append(appendix_cell(record))
+                    record = records[condition]
+                    bold_accuracy = (
+                        record is not None
+                        and pd.notna(record["accuracy"])
+                        and record["accuracy"] == best_accuracy
+                    )
+                    bold_auc = (
+                        record is not None
+                        and pd.notna(record["auroc_variation"])
+                        and record["auroc_variation"] == best_auc
+                    )
+                    values.append(
+                        appendix_cell(record, bold_accuracy, bold_auc)
+                    )
                     if record is not None and pd.notna(record["auroc_neutral"]):
                         paired_baselines.append(record["auroc_neutral"])
-            lo = fmt(min(paired_baselines), 3) if paired_baselines else "--"
-            hi = fmt(max(paired_baselines), 3) if paired_baselines else "--"
+            lo = fmt(min(paired_baselines), 2) if paired_baselines else "--"
+            hi = fmt(max(paired_baselines), 2) if paired_baselines else "--"
             auc_baseline = lo if lo == hi else lo + "--" + hi
             # Provider/slug on separate lines; preserve the full identifier.
             name = model.replace("_", "/", 1)
