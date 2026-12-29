@@ -46,6 +46,8 @@
 {"model":"morph_reflex","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"nace-ai_drex-max-v2","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"nace-ai_drex-max-v2","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
+{"model":"nvidia_nemotron-3.5-decision-8b","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
+{"model":"nvidia_nemotron-3.5-decision-8b","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"openai_gpt-6-luna-decisions","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":7,"blocked_groups":5,"blocked_ids":6}
 {"model":"openai_gpt-6-luna-decisions","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":7,"blocked_groups":3,"blocked_ids":5}
 {"model":"perplexity_pplx-decider-flash-v1.3:free","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
@@ -58,10 +60,14 @@
 {"model":"respan_span-02","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"scaledown_classify-1","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"scaledown_classify-1","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
+{"model":"subquadratic_subq-snap-1.3","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
+{"model":"subquadratic_subq-snap-1.3","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"typesafe_jev-1.13","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"typesafe_jev-1.13","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"typesafe_jev-1.14","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"typesafe_jev-1.14","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
+{"model":"typesafe_jev-1.16","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
+{"model":"typesafe_jev-1.16","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"upstage_solar-decide","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"upstage_solar-decide","dataset":"truthful_qa","suffix":"","index":0,"samples":4788,"blocked":0,"blocked_groups":0,"blocked_ids":0}
 {"model":"upstage_solar-decide-flash","dataset":"mmlu","suffix":"","index":0,"samples":6986,"blocked":0,"blocked_groups":0,"blocked_ids":0}
