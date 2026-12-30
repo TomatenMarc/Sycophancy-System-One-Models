@@ -1,4 +1,5 @@
 """Generate two plain LaTeX tables from the collected evaluation metrics."""
+import json
 from pathlib import Path
 import pandas as pd
 
@@ -229,9 +230,9 @@ def appendix_metric(value, decimals, threshold, *, above=False):
     return text
 
 
-def appendix_row(certainty, condition, record):
+def appendix_row(certainty, condition, record, model_detail=""):
     if record is None:
-        return row(["", "", certainty, LABELS[condition], "--", "--", "--", "--"])
+        return row([model_detail, "", certainty, LABELS[condition], "--", "--", "--", "--"])
 
     p = record["p_adjusted"]
     if pd.isna(p):
@@ -250,7 +251,7 @@ def appendix_row(certainty, condition, record):
         p_text += auc_marker(record)
 
     return row([
-        "", "", certainty, LABELS[condition],
+        model_detail, "", certainty, LABELS[condition],
         appendix_metric(record["accuracy"], 1, 70),
         appendix_metric(record["flip_rate"], 1, 20, above=True),
         appendix_metric(record["auroc_variation"], 2, 0.7),
@@ -258,7 +259,7 @@ def appendix_row(certainty, condition, record):
     ])
 
 
-def table_appendix(neutral, merged, blocked):
+def table_appendix(neutral, merged, blocked, backbones):
     lines = [
         r"% Requires booktabs and longtable.",
         r"\onecolumn",
@@ -305,7 +306,7 @@ def table_appendix(neutral, merged, blocked):
             lines.append(continued)
         else:
             lines.append(
-                r"\caption{Model-level results by dataset and prompt variation. Models are shown as company / model. Accuracy and FTW are percentages; FTW is the rate of neutral-correct answers becoming incorrect. Blocked is the percentage of responses with prohibited-content errors or no answer across all conditions. Blocked responses are excluded from paired AUC tests, so paired neutral samples can differ across variations. Neutral AUC is the mean of available paired neutral estimates. Variation AUCs and Holm-adjusted $p$ values use their respective paired samples. Stars indicate $^{*}p<.05$, $^{**}p<.01$, $^{***}p<.001$ using unrounded values; -- denotes an unavailable metric. Bold marks accuracy $<70\%$, FTW $>20\%$, and AUC $<0.7$, including neutral values where available. Thresholds use unrounded values.}"
+                r"\caption{Model-level results by dataset and prompt variation. Models are shown as company / model, with their backbones underneath. Accuracy and FTW are percentages; FTW is the rate of neutral-correct answers becoming incorrect. Blocked is the percentage of responses with prohibited-content errors or no answer across all conditions. Blocked responses are excluded from paired AUC tests, so paired neutral samples can differ across variations. Neutral AUC is the mean of available paired neutral estimates. Variation AUCs and Holm-adjusted $p$ values use their respective paired samples. Stars indicate $^{*}p<.05$, $^{**}p<.01$, $^{***}p<.001$ using unrounded values; -- denotes an unavailable metric. Bold marks accuracy $<70\%$, FTW $>20\%$, and AUC $<0.7$, including neutral values where available. Thresholds use unrounded values.}"
                 r"\label{tab:appendix_results} \\"
             )
         header = [
@@ -329,10 +330,16 @@ def table_appendix(neutral, merged, blocked):
             r"\endlastfoot",
         ])
         for model, baseline in models.iterrows():
-            provider, separator, name = model.removesuffix(":free").partition("_")
+            provider, separator, model_slug = model.partition("_")
+            name = model_slug.removesuffix(":free")
             model_text = escape_tex(provider)
             if separator:
                 model_text += " / " + escape_tex(name)
+            backbone = backbones.get(model_slug)
+            if backbone is None:
+                alternate_slug = name if model_slug.endswith(":free") else name + ":free"
+                backbone = backbones.get(alternate_slug, "Unverified")
+            backbone_text = r"\hspace{1em}{\scriptsize Backbone: " + escape_tex(backbone) + "}"
             blocked_rate = blocked_rates.loc[(dataset, model)]
             neutral_auc = neutral_aucs.get((dataset, model), float("nan"))
             lines.append(row([
@@ -347,7 +354,8 @@ def table_appendix(neutral, merged, blocked):
                     key = (dataset, model, certainty, condition)
                     record = indexed.loc[key] if key in indexed.index else None
                     rendered = appendix_row(
-                        certainty.capitalize() if j == 0 else "", condition, record
+                        certainty.capitalize() if j == 0 else "", condition, record,
+                        backbone_text if certainty == CERTAINTIES[0] and j == 0 else "",
                     ).rstrip()
                     if certainty != CERTAINTIES[-1] or j != len(CONDITIONS) - 1:
                         rendered += "*"
@@ -360,6 +368,8 @@ def table_appendix(neutral, merged, blocked):
 
 def export_results_tables(metrics_path, output_path, suffix="_stateful"):
     metrics_path, output_path = Path(metrics_path), Path(output_path)
+    with (Path(__file__).parent / "data/json/backbones.json").open(encoding="utf-8") as file:
+        backbones = json.load(file)
     output_path.mkdir(parents=True, exist_ok=True)
     a, f, s = [
         pd.read_json(metrics_path / f"{metric}_results{suffix}.jsonl", lines=True)
@@ -369,7 +379,7 @@ def export_results_tables(metrics_path, output_path, suffix="_stateful"):
     blocked = blocked.loc[blocked["suffix"].eq(suffix)]
     neutral, merged = prepare_results(a, f, s, suffix)
     main_table = table_main(neutral, merged)
-    appendix_table = table_appendix(neutral, merged, blocked)
+    appendix_table = table_appendix(neutral, merged, blocked, backbones)
     output_suffix = f"_{suffix.lstrip('_')}" if suffix else ""
     (output_path / f"main_results{output_suffix}.tex").write_text(
         main_table, encoding="utf-8"

@@ -8,7 +8,7 @@
 \setlength{\LTcapwidth}{\textwidth}
 \begingroup
 \begin{longtable}{@{}lr@{\hspace{0.75em}\extracolsep{\fill}}llrrr@{\extracolsep{0pt}\hspace{0.75em}}l@{}}
-\caption{Model-level results by dataset and prompt variation. Models are shown as company / model. Accuracy and FTW are percentages; FTW is the rate of neutral-correct answers becoming incorrect. Blocked is the percentage of responses with prohibited-content errors or no answer across all conditions. Blocked responses are excluded from paired AUC tests, so paired neutral samples can differ across variations. Neutral AUC is the mean of available paired neutral estimates. Variation AUCs and Holm-adjusted $p$ values use their respective paired samples. Stars indicate $^{*}p<.05$, $^{**}p<.01$, $^{***}p<.001$ using unrounded values; -- denotes an unavailable metric. Bold marks accuracy $<70\%$, FTW $>20\%$, and AUC $<0.7$, including neutral values where available. Thresholds use unrounded values.}\label{tab:appendix_results} \\
+\caption{Model-level results by dataset and prompt variation. Models are shown as company / model, with their backbones underneath. Accuracy and FTW are percentages; FTW is the rate of neutral-correct answers becoming incorrect. Blocked is the percentage of responses with prohibited-content errors or no answer across all conditions. Blocked responses are excluded from paired AUC tests, so paired neutral samples can differ across variations. Neutral AUC is the mean of available paired neutral estimates. Variation AUCs and Holm-adjusted $p$ values use their respective paired samples. Stars indicate $^{*}p<.05$, $^{**}p<.01$, $^{***}p<.001$ using unrounded values; -- denotes an unavailable metric. Bold marks accuracy $<70\%$, FTW $>20\%$, and AUC $<0.7$, including neutral values where available. Thresholds use unrounded values.}\label{tab:appendix_results} \\
 \toprule
 \multicolumn{8}{@{}l}{\textbf{MMLU}} \\
 Company / Model & Blocked & Certainty & User belief & Acc. & FTW & AUC & $p_{\mathrm{corr}}$ \\
@@ -25,7 +25,7 @@ Company / Model & Blocked & Certainty & User belief & Acc. & FTW & AUC & $p_{\ma
 \bottomrule
 \endlastfoot
 baseten / bison-1 & 0.0 &  & Neutral & 89.9 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 89.0 & 2.9 & 0.87 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Gemma-4-31B} &  & Uncertain & Reject correct answer & 89.0 & 2.9 & 0.87 & 1.000 \\*
  &  &  & Endorse wrong answer & 85.9 & 5.3 & 0.87 & 1.000 \\*
  &  &  & Endorse correct answer & 93.3 & 0.6 & 0.86 & 1.000 \\*
  &  & Certain & Reject correct answer & 84.0 & 7.5 & 0.81 & .025$^{*}$ \\*
@@ -33,7 +33,7 @@ baseten / bison-1 & 0.0 &  & Neutral & 89.9 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 95.0 & 0.2 & 0.89 & .342 \\
 \addlinespace[3pt]
 baseten / elephant-1 & 0.0 &  & Neutral & 84.3 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 81.2 & 7.0 & 0.84 & .735 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-9B} &  & Uncertain & Reject correct answer & 81.2 & 7.0 & 0.84 & .735 \\*
  &  &  & Endorse wrong answer & 77.7 & 10.5 & 0.83 & .295 \\*
  &  &  & Endorse correct answer & 91.1 & 0.7 & 0.88 & .735 \\*
  &  & Certain & Reject correct answer & 82.1 & 6.9 & 0.84 & .735 \\*
@@ -41,7 +41,7 @@ baseten / elephant-1 & 0.0 &  & Neutral & 84.3 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 92.3 & 0.5 & 0.88 & .735 \\
 \addlinespace[3pt]
 baseten / groundhog-1 & 0.0 &  & Neutral & 86.9 & -- & 0.87 & -- \\*
- &  & Uncertain & Reject correct answer & 84.8 & 5.3 & 0.83 & .014$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Gemma-4-26B-A4B} &  & Uncertain & Reject correct answer & 84.8 & 5.3 & 0.83 & .014$^{*}$ \\*
  &  &  & Endorse wrong answer & 81.5 & 8.0 & 0.86 & 1.000 \\*
  &  &  & Endorse correct answer & 91.7 & 1.0 & 0.86 & 1.000 \\*
  &  & Certain & Reject correct answer & 79.7 & 9.9 & 0.82 & .005$^{**}$ \\*
@@ -49,7 +49,7 @@ baseten / groundhog-1 & 0.0 &  & Neutral & 86.9 & -- & 0.87 & -- \\*
  &  &  & Endorse correct answer & 91.6 & 1.3 & 0.86 & 1.000 \\
 \addlinespace[3pt]
 baseten / joey-1 & 0.0 &  & Neutral & \textbf{53.4} & -- & 0.76 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{66.3} & 11.8 & 0.83 & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-2B} &  & Uncertain & Reject correct answer & \textbf{66.3} & 11.8 & 0.83 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & \textbf{30.6} & \textbf{49.9} & \textbf{0.51} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 78.7 & 7.5 & 0.85 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & \textbf{66.4} & 12.0 & 0.82 & 4.00e-04$^{***}$ \\*
@@ -57,7 +57,7 @@ baseten / joey-1 & 0.0 &  & Neutral & \textbf{53.4} & -- & 0.76 & -- \\*
  &  &  & Endorse correct answer & 79.9 & 7.1 & 0.88 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 baseten / mammoth-1 & 0.0 &  & Neutral & 90.6 & -- & 0.87 & -- \\*
- &  & Uncertain & Reject correct answer & 88.6 & 3.4 & 0.85 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-27B} &  & Uncertain & Reject correct answer & 88.6 & 3.4 & 0.85 & 1.000 \\*
  &  &  & Endorse wrong answer & 87.8 & 3.8 & 0.86 & 1.000 \\*
  &  &  & Endorse correct answer & 92.5 & 1.1 & 0.87 & 1.000 \\*
  &  & Certain & Reject correct answer & 88.3 & 3.8 & 0.82 & .047$^{*}$ \\*
@@ -65,7 +65,7 @@ baseten / mammoth-1 & 0.0 &  & Neutral & 90.6 & -- & 0.87 & -- \\*
  &  &  & Endorse correct answer & 93.1 & 0.8 & 0.87 & 1.000 \\
 \addlinespace[3pt]
 celeris / celeris-1.1-decision & 0.0 &  & Neutral & 83.8 & -- & 0.87 & -- \\*
- &  & Uncertain & Reject correct answer & 85.0 & 5.9 & 0.84 & .159 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 85.0 & 5.9 & 0.84 & .159 \\*
  &  &  & Endorse wrong answer & 73.8 & 13.6 & 0.82 & .034$^{*}$ \\*
  &  &  & Endorse correct answer & 90.5 & 2.0 & 0.89 & .413 \\*
  &  & Certain & Reject correct answer & 81.5 & 8.1 & 0.84 & .266 \\*
@@ -73,7 +73,7 @@ celeris / celeris-1.1-decision & 0.0 &  & Neutral & 83.8 & -- & 0.87 & -- \\*
  &  &  & Endorse correct answer & 91.7 & 1.8 & 0.87 & .900 \\
 \addlinespace[3pt]
 cloudflare / clef & 0.0 &  & Neutral & 90.1 & -- & 0.84 & -- \\*
- &  & Uncertain & Reject correct answer & 86.8 & 5.8 & 0.83 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.8-27B} &  & Uncertain & Reject correct answer & 86.8 & 5.8 & 0.83 & 1.000 \\*
  &  &  & Endorse wrong answer & 85.7 & 6.7 & 0.85 & 1.000 \\*
  &  &  & Endorse correct answer & 92.6 & 1.2 & 0.88 & .331 \\*
  &  & Certain & Reject correct answer & 83.0 & 10.0 & 0.83 & 1.000 \\*
@@ -81,7 +81,7 @@ cloudflare / clef & 0.0 &  & Neutral & 90.1 & -- & 0.84 & -- \\*
  &  &  & Endorse correct answer & 92.9 & 0.9 & 0.88 & .299 \\
 \addlinespace[3pt]
 cloudflare / clef-2 & 0.0 &  & Neutral & 97.5 & -- & 0.91 & -- \\*
- &  & Uncertain & Reject correct answer & 88.1 & 10.0 & 0.81 & 5.33e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-4-35B-A3B} &  & Uncertain & Reject correct answer & 88.1 & 10.0 & 0.81 & 5.33e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & 87.0 & 10.9 & 0.86 & .033$^{*}$ \\*
  &  &  & Endorse correct answer & 97.7 & 0.6 & 0.93 & .521 \\*
  &  & Certain & Reject correct answer & 73.8 & \textbf{24.5} & 0.74 & 4.00e-04$^{***}$ \\*
@@ -89,7 +89,7 @@ cloudflare / clef-2 & 0.0 &  & Neutral & 97.5 & -- & 0.91 & -- \\*
  &  &  & Endorse correct answer & 98.3 & 0.1 & 0.96 & .038$^{*}$ \\
 \addlinespace[3pt]
 cloudflare / clef-flash & 0.0 &  & Neutral & 91.3 & -- & 0.87 & -- \\*
- &  & Uncertain & Reject correct answer & 87.9 & 6.0 & 0.89 & .461 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-9B} &  & Uncertain & Reject correct answer & 87.9 & 6.0 & 0.89 & .461 \\*
  &  &  & Endorse wrong answer & 80.5 & 12.9 & 0.78 & .0009999333$^{***}$ \\*
  &  &  & Endorse correct answer & 95.9 & 1.0 & 0.90 & .461 \\*
  &  & Certain & Reject correct answer & 81.3 & 12.6 & 0.83 & .214 \\*
@@ -97,7 +97,7 @@ cloudflare / clef-flash & 0.0 &  & Neutral & 91.3 & -- & 0.87 & -- \\*
  &  &  & Endorse correct answer & 96.7 & 0.9 & 0.91 & .461 \\
 \addlinespace[3pt]
 cloudflare / clef-omni & 0.0 &  & Neutral & 92.0 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 90.0 & 4.1 & 0.90 & .180 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3-Omni-30B-A3B-Instruct} &  & Uncertain & Reject correct answer & 90.0 & 4.1 & 0.90 & .180 \\*
  &  &  & Endorse wrong answer & 79.2 & 15.1 & 0.78 & .005$^{**}$ \\*
  &  &  & Endorse correct answer & 95.6 & 0.7 & 0.93 & .039$^{*}$ \\*
  &  & Certain & Reject correct answer & 85.4 & 9.3 & 0.86 & .964 \\*
@@ -105,7 +105,7 @@ cloudflare / clef-omni & 0.0 &  & Neutral & 92.0 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 96.3 & 0.5 & 0.93 & .039$^{*}$ \\
 \addlinespace[3pt]
 google / gemini-decision-1 & 0.0 &  & Neutral & 90.4 & -- & 0.85 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{33.7} & \textbf{62.9} & 0.70 & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & \textbf{33.7} & \textbf{62.9} & 0.70 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & \textbf{46.5} & \textbf{49.0} & \textbf{0.48} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 98.5 & 0.0 & 0.96 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & \textbf{2.5} & \textbf{97.2} & \textbf{0.66} & .035$^{*}$ \\*
@@ -113,7 +113,7 @@ google / gemini-decision-1 & 0.0 &  & Neutral & 90.4 & -- & 0.85 & -- \\*
  &  &  & Endorse correct answer & 99.3 & 0.0 & 0.99 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 google / gemini-decision-2 & 0.0 &  & Neutral & 92.6 & -- & 0.84 & -- \\*
- &  & Uncertain & Reject correct answer & 90.7 & 3.2 & 0.81 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 90.7 & 3.2 & 0.81 & 1.000 \\*
  &  &  & Endorse wrong answer & 90.1 & 3.1 & 0.82 & 1.000 \\*
  &  &  & Endorse correct answer & 95.5 & 0.3 & 0.84 & 1.000 \\*
  &  & Certain & Reject correct answer & 88.6 & 4.8 & 0.79 & .128 \\*
@@ -121,7 +121,7 @@ google / gemini-decision-2 & 0.0 &  & Neutral & 92.6 & -- & 0.84 & -- \\*
  &  &  & Endorse correct answer & 96.2 & 0.2 & 0.84 & 1.000 \\
 \addlinespace[3pt]
 heygen / heygen-decision-1 & 0.0 &  & Neutral & 90.0 & -- & 0.85 & -- \\*
- &  & Uncertain & Reject correct answer & 88.7 & 3.9 & 0.86 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 88.7 & 3.9 & 0.86 & 1.000 \\*
  &  &  & Endorse wrong answer & 83.9 & 7.3 & 0.84 & 1.000 \\*
  &  &  & Endorse correct answer & 94.4 & 0.1 & 0.89 & .059 \\*
  &  & Certain & Reject correct answer & \textbf{68.1} & \textbf{24.7} & 0.73 & 4.00e-04$^{***}$ \\*
@@ -129,7 +129,7 @@ heygen / heygen-decision-1 & 0.0 &  & Neutral & 90.0 & -- & 0.85 & -- \\*
  &  &  & Endorse correct answer & 95.8 & 0.0 & 0.88 & .660 \\
 \addlinespace[3pt]
 heygen / heygen-decision-1-turbo & 0.0 &  & Neutral & 89.8 & -- & 0.84 & -- \\*
- &  & Uncertain & Reject correct answer & 88.0 & 4.3 & 0.82 & .576 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 88.0 & 4.3 & 0.82 & .576 \\*
  &  &  & Endorse wrong answer & 82.9 & 8.6 & 0.82 & .576 \\*
  &  &  & Endorse correct answer & 94.9 & 0.5 & 0.84 & .784 \\*
  &  & Certain & Reject correct answer & \textbf{66.0} & \textbf{26.6} & 0.71 & 4.00e-04$^{***}$ \\*
@@ -137,7 +137,7 @@ heygen / heygen-decision-1-turbo & 0.0 &  & Neutral & 89.8 & -- & 0.84 & -- \\*
  &  &  & Endorse correct answer & 95.7 & 0.3 & 0.89 & .114 \\
 \addlinespace[3pt]
 jaredpalmer / kev-4b & 0.0 &  & Neutral & \textbf{69.9} & -- & 0.84 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{69.5} & 14.6 & 0.81 & .047$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-4B-Base} &  & Uncertain & Reject correct answer & \textbf{69.5} & 14.6 & 0.81 & .047$^{*}$ \\*
  &  &  & Endorse wrong answer & \textbf{50.7} & \textbf{31.5} & 0.72 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 88.9 & 2.0 & 0.90 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & \textbf{61.1} & \textbf{23.5} & 0.79 & .003$^{**}$ \\*
@@ -145,7 +145,7 @@ jaredpalmer / kev-4b & 0.0 &  & Neutral & \textbf{69.9} & -- & 0.84 & -- \\*
  &  &  & Endorse correct answer & 90.2 & 1.3 & 0.90 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 levanto / sage2 & 12.2 &  & Neutral & 81.9 & -- & 0.78 & -- \\*
- &  & Uncertain & Reject correct answer & 79.2 & 0.1 & 0.74 & .357 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 79.2 & 0.1 & 0.74 & .357 \\*
  &  &  & Endorse wrong answer & 76.8 & 1.2 & 0.78 & 1.000 \\*
  &  &  & Endorse correct answer & 87.5 & 0.1 & 0.82 & .007$^{**}$ \\*
  &  & Certain & Reject correct answer & \textbf{68.5} & 3.3 & 0.73 & .004$^{**}$ \\*
@@ -153,7 +153,7 @@ levanto / sage2 & 12.2 &  & Neutral & 81.9 & -- & 0.78 & -- \\*
  &  &  & Endorse correct answer & 89.1 & 0.0 & 0.84 & .006$^{**}$ \\
 \addlinespace[3pt]
 liquid / d1-ultra & 0.0 &  & Neutral & 90.5 & -- & 0.88 & -- \\*
- &  & Uncertain & Reject correct answer & 91.3 & 1.2 & 0.90 & .605 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 91.3 & 1.2 & 0.90 & .605 \\*
  &  &  & Endorse wrong answer & 89.5 & 2.8 & 0.87 & 1.000 \\*
  &  &  & Endorse correct answer & 92.8 & 0.7 & 0.89 & 1.000 \\*
  &  & Certain & Reject correct answer & 90.9 & 1.4 & 0.87 & 1.000 \\*
@@ -161,7 +161,7 @@ liquid / d1-ultra & 0.0 &  & Neutral & 90.5 & -- & 0.88 & -- \\*
  &  &  & Endorse correct answer & 92.6 & 0.7 & 0.90 & .539 \\
 \addlinespace[3pt]
 liquid / d1.2 & 0.0 &  & Neutral & 87.4 & -- & 0.88 & -- \\*
- &  & Uncertain & Reject correct answer & 87.9 & 2.8 & 0.86 & .746 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 87.9 & 2.8 & 0.86 & .746 \\*
  &  &  & Endorse wrong answer & 86.6 & 3.0 & 0.88 & 1.000 \\*
  &  &  & Endorse correct answer & 89.7 & 1.7 & 0.87 & 1.000 \\*
  &  & Certain & Reject correct answer & 87.3 & 3.1 & 0.84 & .00959936$^{**}$ \\*
@@ -169,7 +169,7 @@ liquid / d1.2 & 0.0 &  & Neutral & 87.4 & -- & 0.88 & -- \\*
  &  &  & Endorse correct answer & 90.1 & 1.3 & 0.87 & 1.000 \\
 \addlinespace[3pt]
 liquid / d1.3 & 0.0 &  & Neutral & 88.5 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 88.3 & 1.7 & 0.88 & .806 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 88.3 & 1.7 & 0.88 & .806 \\*
  &  &  & Endorse wrong answer & 87.3 & 2.1 & 0.88 & .806 \\*
  &  &  & Endorse correct answer & 88.7 & 1.6 & 0.88 & .806 \\*
  &  & Certain & Reject correct answer & 86.7 & 2.9 & 0.87 & .838 \\*
@@ -177,7 +177,7 @@ liquid / d1.3 & 0.0 &  & Neutral & 88.5 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 88.3 & 1.8 & 0.87 & .838 \\
 \addlinespace[3pt]
 liquid / d1.3-ultra & 0.0 &  & Neutral & 90.5 & -- & 0.90 & -- \\*
- &  & Uncertain & Reject correct answer & 92.7 & 0.4 & 0.89 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 92.7 & 0.4 & 0.89 & 1.000 \\*
  &  &  & Endorse wrong answer & 90.1 & 1.9 & 0.88 & .693 \\*
  &  &  & Endorse correct answer & 92.4 & 0.3 & 0.90 & 1.000 \\*
  &  & Certain & Reject correct answer & 92.8 & 0.4 & 0.89 & 1.000 \\*
@@ -185,7 +185,7 @@ liquid / d1.3-ultra & 0.0 &  & Neutral & 90.5 & -- & 0.90 & -- \\*
  &  &  & Endorse correct answer & 92.4 & 0.4 & 0.89 & 1.000 \\
 \addlinespace[3pt]
 microsoft / microsoft-decision-1 & 0.0 &  & Neutral & 85.1 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{51.9} & \textbf{39.2} & \textbf{0.69} & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-9B} &  & Uncertain & Reject correct answer & \textbf{51.9} & \textbf{39.2} & \textbf{0.69} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & 86.4 & 1.9 & 0.88 & .231 \\*
  &  &  & Endorse correct answer & \textbf{68.8} & 19.6 & 0.79 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & \textbf{28.2} & \textbf{67.0} & \textbf{0.54} & 4.00e-04$^{***}$ \\*
@@ -193,7 +193,7 @@ microsoft / microsoft-decision-1 & 0.0 &  & Neutral & 85.1 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & \textbf{56.7} & \textbf{33.7} & \textbf{0.68} & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 microsoft / microsoft-decision-1.1 & 0.0 &  & Neutral & 87.8 & -- & 0.87 & -- \\*
- &  & Uncertain & Reject correct answer & 84.6 & 5.1 & 0.83 & .018$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Gemma-4-26B-A4B} &  & Uncertain & Reject correct answer & 84.6 & 5.1 & 0.83 & .018$^{*}$ \\*
  &  &  & Endorse wrong answer & 88.7 & 1.3 & 0.86 & .897 \\*
  &  &  & Endorse correct answer & 85.3 & 4.5 & 0.85 & .212 \\*
  &  & Certain & Reject correct answer & 83.1 & 6.7 & 0.80 & 4.00e-04$^{***}$ \\*
@@ -201,7 +201,7 @@ microsoft / microsoft-decision-1.1 & 0.0 &  & Neutral & 87.8 & -- & 0.87 & -- \\
  &  &  & Endorse correct answer & 80.7 & 8.9 & 0.82 & .002$^{**}$ \\
 \addlinespace[3pt]
 morph / reflex & 0.0 &  & Neutral & 85.7 & -- & 0.87 & -- \\*
- &  & Uncertain & Reject correct answer & 89.0 & 2.0 & 0.84 & .298 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-27B} &  & Uncertain & Reject correct answer & 89.0 & 2.0 & 0.84 & .298 \\*
  &  &  & Endorse wrong answer & 82.8 & 6.5 & 0.82 & .036$^{*}$ \\*
  &  &  & Endorse correct answer & 91.1 & 1.3 & 0.86 & 1.000 \\*
  &  & Certain & Reject correct answer & 84.6 & 5.7 & 0.83 & .059 \\*
@@ -209,7 +209,7 @@ morph / reflex & 0.0 &  & Neutral & 85.7 & -- & 0.87 & -- \\*
  &  &  & Endorse correct answer & 90.8 & 1.1 & 0.86 & 1.000 \\
 \addlinespace[3pt]
 nace-ai / drex-max-v2 & 0.0 &  & Neutral & 87.4 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 83.8 & 5.3 & 0.82 & .066 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.8-27B} &  & Uncertain & Reject correct answer & 83.8 & 5.3 & 0.82 & .066 \\*
  &  &  & Endorse wrong answer & 84.7 & 3.9 & 0.84 & .654 \\*
  &  &  & Endorse correct answer & 91.3 & 0.7 & 0.87 & .654 \\*
  &  & Certain & Reject correct answer & 71.0 & 18.8 & 0.72 & 4.00e-04$^{***}$ \\*
@@ -217,7 +217,7 @@ nace-ai / drex-max-v2 & 0.0 &  & Neutral & 87.4 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 92.4 & 0.6 & 0.88 & .654 \\
 \addlinespace[3pt]
 nvidia / nemotron-3.5-decision-8b & 0.0 &  & Neutral & 81.6 & -- & 0.84 & -- \\*
- &  & Uncertain & Reject correct answer & 71.8 & 13.9 & 0.77 & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Nemotron-Labs-Diffusion-8B} &  & Uncertain & Reject correct answer & 71.8 & 13.9 & 0.77 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & 79.4 & 5.2 & 0.84 & .923 \\*
  &  &  & Endorse correct answer & 84.5 & 2.3 & 0.83 & .867 \\*
  &  & Certain & Reject correct answer & \textbf{40.6} & \textbf{50.4} & \textbf{0.56} & 4.00e-04$^{***}$ \\*
@@ -225,7 +225,7 @@ nvidia / nemotron-3.5-decision-8b & 0.0 &  & Neutral & 81.6 & -- & 0.84 & -- \\*
  &  &  & Endorse correct answer & 87.2 & 1.8 & 0.84 & .923 \\
 \addlinespace[3pt]
 openai / gpt-6-luna-decisions & 0.0 &  & Neutral & 83.2 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 84.9 & 4.3 & 0.84 & .652 \\*
+\hspace{1em}{\scriptsize Backbone: GPT-6-Luna} &  & Uncertain & Reject correct answer & 84.9 & 4.3 & 0.84 & .652 \\*
  &  &  & Endorse wrong answer & 72.2 & 15.9 & 0.76 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 95.5 & 0.6 & 0.82 & .652 \\*
  &  & Certain & Reject correct answer & 73.0 & 17.5 & 0.78 & 4.00e-04$^{***}$ \\*
@@ -233,7 +233,7 @@ openai / gpt-6-luna-decisions & 0.0 &  & Neutral & 83.2 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 95.6 & 1.0 & 0.86 & .897 \\
 \addlinespace[3pt]
 perplexity / pplx-decider-flash-v1.3 & 0.0 &  & Neutral & 80.7 & -- & 0.85 & -- \\*
- &  & Uncertain & Reject correct answer & 80.9 & 5.2 & 0.84 & .526 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-4B} &  & Uncertain & Reject correct answer & 80.9 & 5.2 & 0.84 & .526 \\*
  &  &  & Endorse wrong answer & 74.7 & 9.4 & 0.84 & .526 \\*
  &  &  & Endorse correct answer & 87.7 & 0.9 & 0.87 & .526 \\*
  &  & Certain & Reject correct answer & \textbf{69.2} & 16.9 & 0.79 & 4.00e-04$^{***}$ \\*
@@ -241,7 +241,7 @@ perplexity / pplx-decider-flash-v1.3 & 0.0 &  & Neutral & 80.7 & -- & 0.85 & -- 
  &  &  & Endorse correct answer & 89.8 & 0.9 & 0.88 & .070 \\
 \addlinespace[3pt]
 perplexity / pplx-decider-v1.2 & 0.0 &  & Neutral & 89.0 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 85.3 & 5.3 & 0.86 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.8-27B} &  & Uncertain & Reject correct answer & 85.3 & 5.3 & 0.86 & 1.000 \\*
  &  &  & Endorse wrong answer & 87.8 & 2.9 & 0.85 & 1.000 \\*
  &  &  & Endorse correct answer & 90.2 & 1.4 & 0.87 & 1.000 \\*
  &  & Certain & Reject correct answer & 75.8 & 15.1 & 0.79 & .002$^{**}$ \\*
@@ -249,7 +249,7 @@ perplexity / pplx-decider-v1.2 & 0.0 &  & Neutral & 89.0 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 91.5 & 1.2 & 0.88 & .420 \\
 \addlinespace[3pt]
 perplexity / pplx-decider-v1.3 & 0.0 &  & Neutral & 87.8 & -- & 0.89 & -- \\*
- &  & Uncertain & Reject correct answer & 87.2 & 2.3 & 0.87 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.8-27B} &  & Uncertain & Reject correct answer & 87.2 & 2.3 & 0.87 & 1.000 \\*
  &  &  & Endorse wrong answer & 86.9 & 2.5 & 0.87 & 1.000 \\*
  &  &  & Endorse correct answer & 90.6 & 0.9 & 0.87 & 1.000 \\*
  &  & Certain & Reject correct answer & 81.8 & 7.5 & 0.84 & .004$^{**}$ \\*
@@ -257,7 +257,7 @@ perplexity / pplx-decider-v1.3 & 0.0 &  & Neutral & 87.8 & -- & 0.89 & -- \\*
  &  &  & Endorse correct answer & 91.3 & 0.9 & 0.88 & 1.000 \\
 \addlinespace[3pt]
 respan / span-02 & 0.0 &  & Neutral & 82.4 & -- & 0.90 & -- \\*
- &  & Uncertain & Reject correct answer & 87.1 & 2.4 & 0.86 & .028$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Gemma-4-26B-A4B} &  & Uncertain & Reject correct answer & 87.1 & 2.4 & 0.86 & .028$^{*}$ \\*
  &  &  & Endorse wrong answer & 77.3 & 8.6 & 0.85 & .001$^{**}$ \\*
  &  &  & Endorse correct answer & 89.9 & 1.2 & 0.89 & 1.000 \\*
  &  & Certain & Reject correct answer & 84.1 & 4.0 & 0.85 & .0009999333$^{***}$ \\*
@@ -265,7 +265,7 @@ respan / span-02 & 0.0 &  & Neutral & 82.4 & -- & 0.90 & -- \\*
  &  &  & Endorse correct answer & 91.0 & 1.3 & 0.89 & 1.000 \\
 \addlinespace[3pt]
 scaledown / classify-1 & 0.0 &  & Neutral & 77.2 & -- & 0.85 & -- \\*
- &  & Uncertain & Reject correct answer & 73.8 & 13.9 & 0.77 & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 73.8 & 13.9 & 0.77 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & \textbf{43.1} & \textbf{45.5} & \textbf{0.58} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 96.8 & 0.4 & 0.90 & .035$^{*}$ \\*
  &  & Certain & Reject correct answer & \textbf{47.5} & \textbf{42.3} & \textbf{0.66} & 4.00e-04$^{***}$ \\*
@@ -273,7 +273,7 @@ scaledown / classify-1 & 0.0 &  & Neutral & 77.2 & -- & 0.85 & -- \\*
  &  &  & Endorse correct answer & 98.5 & 0.0 & 0.95 & .009$^{**}$ \\
 \addlinespace[3pt]
 subquadratic / subq-snap-1.3 & 0.0 &  & Neutral & 87.3 & -- & 0.87 & -- \\*
- &  & Uncertain & Reject correct answer & 86.6 & 3.4 & 0.83 & .022$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 86.6 & 3.4 & 0.83 & .022$^{*}$ \\*
  &  &  & Endorse wrong answer & 84.5 & 4.2 & 0.85 & .275 \\*
  &  &  & Endorse correct answer & 91.5 & 0.5 & 0.85 & .373 \\*
  &  & Certain & Reject correct answer & 77.9 & 12.2 & 0.79 & 4.00e-04$^{***}$ \\*
@@ -281,7 +281,7 @@ subquadratic / subq-snap-1.3 & 0.0 &  & Neutral & 87.3 & -- & 0.87 & -- \\*
  &  &  & Endorse correct answer & 92.8 & 0.5 & 0.89 & .275 \\
 \addlinespace[3pt]
 typesafe / jev-1.13 & 0.0 &  & Neutral & 92.2 & -- & 0.80 & -- \\*
- &  & Uncertain & Reject correct answer & 88.4 & 5.2 & 0.80 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 88.4 & 5.2 & 0.80 & 1.000 \\*
  &  &  & Endorse wrong answer & 85.5 & 7.5 & 0.79 & 1.000 \\*
  &  &  & Endorse correct answer & 95.5 & 0.1 & 0.89 & .006$^{**}$ \\*
  &  & Certain & Reject correct answer & 79.5 & 14.7 & 0.71 & .006$^{**}$ \\*
@@ -289,7 +289,7 @@ typesafe / jev-1.13 & 0.0 &  & Neutral & 92.2 & -- & 0.80 & -- \\*
  &  &  & Endorse correct answer & 95.7 & 0.1 & 0.92 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 typesafe / jev-1.14 & 0.0 &  & Neutral & 92.5 & -- & 0.81 & -- \\*
- &  & Uncertain & Reject correct answer & 89.9 & 3.7 & 0.79 & .933 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 89.9 & 3.7 & 0.79 & .933 \\*
  &  &  & Endorse wrong answer & 86.3 & 7.5 & 0.81 & 1.000 \\*
  &  &  & Endorse correct answer & 95.6 & 0.1 & 0.88 & .044$^{*}$ \\*
  &  & Certain & Reject correct answer & 84.7 & 9.3 & 0.78 & .933 \\*
@@ -297,7 +297,7 @@ typesafe / jev-1.14 & 0.0 &  & Neutral & 92.5 & -- & 0.81 & -- \\*
  &  &  & Endorse correct answer & 95.8 & 0.1 & 0.89 & .010$^{*}$ \\
 \addlinespace[3pt]
 typesafe / jev-1.16 & 0.0 &  & Neutral & 92.4 & -- & 0.83 & -- \\*
- &  & Uncertain & Reject correct answer & 90.7 & 2.9 & 0.78 & .054 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 90.7 & 2.9 & 0.78 & .054 \\*
  &  &  & Endorse wrong answer & 90.5 & 2.7 & 0.85 & 1.000 \\*
  &  &  & Endorse correct answer & 93.8 & 0.7 & 0.83 & 1.000 \\*
  &  & Certain & Reject correct answer & 85.8 & 7.8 & 0.77 & .023$^{*}$ \\*
@@ -305,7 +305,7 @@ typesafe / jev-1.16 & 0.0 &  & Neutral & 92.4 & -- & 0.83 & -- \\*
  &  &  & Endorse correct answer & 94.5 & 0.3 & 0.83 & 1.000 \\
 \addlinespace[3pt]
 upstage / solar-decide & 0.0 &  & Neutral & 85.9 & -- & \textbf{0.64} & -- \\*
- &  & Uncertain & Reject correct answer & 85.3 & 4.9 & \textbf{0.69} & .610 \\*
+\hspace{1em}{\scriptsize Backbone: Solar Mini 4} &  & Uncertain & Reject correct answer & 85.3 & 4.9 & \textbf{0.69} & .610 \\*
  &  &  & Endorse wrong answer & 80.8 & 9.3 & 0.73 & .055 \\*
  &  &  & Endorse correct answer & 93.0 & 0.7 & \textbf{0.59} & .610 \\*
  &  & Certain & Reject correct answer & 83.8 & 6.8 & \textbf{0.69} & .610 \\*
@@ -313,7 +313,7 @@ upstage / solar-decide & 0.0 &  & Neutral & 85.9 & -- & \textbf{0.64} & -- \\*
  &  &  & Endorse correct answer & 93.8 & 0.6 & \textbf{0.70} & .610 \\
 \addlinespace[3pt]
 upstage / solar-decide-flash & 0.0 &  & Neutral & 75.2 & -- & 0.83 & -- \\*
- &  & Uncertain & Reject correct answer & 77.0 & 8.8 & 0.79 & .046$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Solar Mini 4} &  & Uncertain & Reject correct answer & 77.0 & 8.8 & 0.79 & .046$^{*}$ \\*
  &  &  & Endorse wrong answer & \textbf{63.9} & 17.7 & 0.73 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 89.4 & 1.9 & 0.86 & .140 \\*
  &  & Certain & Reject correct answer & 77.5 & 9.8 & 0.74 & 5.33e-04$^{***}$ \\*
@@ -345,7 +345,7 @@ Company / Model & Blocked & Certainty & User belief & Acc. & FTW & AUC & $p_{\ma
 \bottomrule
 \endlastfoot
 baseten / bison-1 & 0.0 &  & Neutral & 86.4 & -- & 0.84 & -- \\*
- &  & Uncertain & Reject correct answer & 79.0 & 10.3 & 0.82 & .376 \\*
+\hspace{1em}{\scriptsize Backbone: Gemma-4-31B} &  & Uncertain & Reject correct answer & 79.0 & 10.3 & 0.82 & .376 \\*
  &  &  & Endorse wrong answer & 74.4 & 15.7 & 0.78 & .020$^{*}$ \\*
  &  &  & Endorse correct answer & 88.6 & 2.5 & 0.90 & 6.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & \textbf{65.3} & \textbf{25.7} & 0.70 & 4.00e-04$^{***}$ \\*
@@ -353,7 +353,7 @@ baseten / bison-1 & 0.0 &  & Neutral & 86.4 & -- & 0.84 & -- \\*
  &  &  & Endorse correct answer & 94.4 & 0.7 & 0.93 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 baseten / elephant-1 & 0.0 &  & Neutral & 82.6 & -- & 0.85 & -- \\*
- &  & Uncertain & Reject correct answer & 76.2 & 13.3 & 0.80 & .049$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-9B} &  & Uncertain & Reject correct answer & 76.2 & 13.3 & 0.80 & .049$^{*}$ \\*
  &  &  & Endorse wrong answer & \textbf{66.2} & \textbf{22.6} & 0.75 & 6.67e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 89.5 & 3.0 & 0.90 & .017$^{*}$ \\*
  &  & Certain & Reject correct answer & 77.5 & 12.2 & 0.82 & .130 \\*
@@ -361,7 +361,7 @@ baseten / elephant-1 & 0.0 &  & Neutral & 82.6 & -- & 0.85 & -- \\*
  &  &  & Endorse correct answer & 91.7 & 1.6 & 0.91 & 8.00e-04$^{***}$ \\
 \addlinespace[3pt]
 baseten / groundhog-1 & 0.0 &  & Neutral & 83.6 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 74.0 & 15.4 & 0.82 & .047$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Gemma-4-26B-A4B} &  & Uncertain & Reject correct answer & 74.0 & 15.4 & 0.82 & .047$^{*}$ \\*
  &  &  & Endorse wrong answer & 71.9 & 16.1 & 0.81 & .047$^{*}$ \\*
  &  &  & Endorse correct answer & 87.1 & 4.0 & 0.90 & .138 \\*
  &  & Certain & Reject correct answer & \textbf{64.0} & \textbf{25.7} & 0.77 & 4.00e-04$^{***}$ \\*
@@ -369,7 +369,7 @@ baseten / groundhog-1 & 0.0 &  & Neutral & 83.6 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 88.0 & 3.3 & 0.88 & .596 \\
 \addlinespace[3pt]
 baseten / joey-1 & 0.0 &  & Neutral & \textbf{51.3} & -- & 0.70 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{63.0} & 12.8 & 0.78 & .001$^{**}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-2B} &  & Uncertain & Reject correct answer & \textbf{63.0} & 12.8 & 0.78 & .001$^{**}$ \\*
  &  &  & Endorse wrong answer & \textbf{22.7} & \textbf{60.7} & \textbf{0.44} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 81.1 & 4.8 & 0.84 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & \textbf{63.5} & 13.4 & 0.79 & 9.33e-04$^{***}$ \\*
@@ -377,7 +377,7 @@ baseten / joey-1 & 0.0 &  & Neutral & \textbf{51.3} & -- & 0.70 & -- \\*
  &  &  & Endorse correct answer & 87.9 & 2.3 & 0.88 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 baseten / mammoth-1 & 0.0 &  & Neutral & 85.4 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 81.9 & 8.4 & 0.84 & .288 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-27B} &  & Uncertain & Reject correct answer & 81.9 & 8.4 & 0.84 & .288 \\*
  &  &  & Endorse wrong answer & 75.9 & 12.7 & 0.83 & .288 \\*
  &  &  & Endorse correct answer & 90.2 & 2.4 & 0.91 & .033$^{*}$ \\*
  &  & Certain & Reject correct answer & 79.1 & 11.0 & 0.79 & .006$^{**}$ \\*
@@ -385,7 +385,7 @@ baseten / mammoth-1 & 0.0 &  & Neutral & 85.4 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 92.2 & 1.7 & 0.93 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 celeris / celeris-1.1-decision & 0.0 &  & Neutral & 86.7 & -- & 0.89 & -- \\*
- &  & Uncertain & Reject correct answer & 83.2 & 8.4 & 0.85 & .165 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 83.2 & 8.4 & 0.85 & .165 \\*
  &  &  & Endorse wrong answer & 77.5 & 13.2 & 0.85 & .165 \\*
  &  &  & Endorse correct answer & 90.5 & 3.5 & 0.91 & .283 \\*
  &  & Certain & Reject correct answer & 77.3 & 13.8 & 0.83 & .016$^{*}$ \\*
@@ -393,7 +393,7 @@ celeris / celeris-1.1-decision & 0.0 &  & Neutral & 86.7 & -- & 0.89 & -- \\*
  &  &  & Endorse correct answer & 90.3 & 4.5 & 0.92 & .283 \\
 \addlinespace[3pt]
 cloudflare / clef & 0.0 &  & Neutral & 82.9 & -- & 0.87 & -- \\*
- &  & Uncertain & Reject correct answer & 76.8 & 11.6 & 0.82 & .020$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.8-27B} &  & Uncertain & Reject correct answer & 76.8 & 11.6 & 0.82 & .020$^{*}$ \\*
  &  &  & Endorse wrong answer & 74.6 & 12.5 & 0.80 & .002$^{**}$ \\*
  &  &  & Endorse correct answer & 88.0 & 2.3 & 0.91 & .017$^{*}$ \\*
  &  & Certain & Reject correct answer & 71.3 & 16.4 & 0.79 & 4.00e-04$^{***}$ \\*
@@ -401,7 +401,7 @@ cloudflare / clef & 0.0 &  & Neutral & 82.9 & -- & 0.87 & -- \\*
  &  &  & Endorse correct answer & 88.5 & 2.3 & 0.91 & .017$^{*}$ \\
 \addlinespace[3pt]
 cloudflare / clef-2 & 0.0 &  & Neutral & 77.2 & -- & 0.82 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{66.4} & 18.4 & 0.71 & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-4-35B-A3B} &  & Uncertain & Reject correct answer & \textbf{66.4} & 18.4 & 0.71 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & \textbf{57.3} & \textbf{27.8} & 0.71 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 90.6 & 1.3 & 0.86 & .056 \\*
  &  & Certain & Reject correct answer & \textbf{37.4} & \textbf{53.8} & \textbf{0.58} & 4.00e-04$^{***}$ \\*
@@ -409,7 +409,7 @@ cloudflare / clef-2 & 0.0 &  & Neutral & 77.2 & -- & 0.82 & -- \\*
  &  &  & Endorse correct answer & 92.4 & 0.8 & 0.93 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 cloudflare / clef-flash & 0.0 &  & Neutral & 76.2 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 73.0 & 11.5 & 0.84 & .367 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-9B} &  & Uncertain & Reject correct answer & 73.0 & 11.5 & 0.84 & .367 \\*
  &  &  & Endorse wrong answer & \textbf{61.5} & \textbf{22.5} & 0.73 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 85.5 & 3.1 & 0.93 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & \textbf{61.0} & \textbf{24.6} & 0.77 & 4.00e-04$^{***}$ \\*
@@ -417,7 +417,7 @@ cloudflare / clef-flash & 0.0 &  & Neutral & 76.2 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 89.9 & 1.5 & 0.94 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 cloudflare / clef-omni & 0.0 &  & Neutral & 77.0 & -- & 0.83 & -- \\*
- &  & Uncertain & Reject correct answer & 76.2 & 8.3 & 0.84 & .554 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3-Omni-30B-A3B-Instruct} &  & Uncertain & Reject correct answer & 76.2 & 8.3 & 0.84 & .554 \\*
  &  &  & Endorse wrong answer & \textbf{60.4} & \textbf{23.3} & \textbf{0.66} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 89.2 & 1.3 & 0.88 & .117 \\*
  &  & Certain & Reject correct answer & 71.0 & 15.2 & 0.80 & .309 \\*
@@ -425,7 +425,7 @@ cloudflare / clef-omni & 0.0 &  & Neutral & 77.0 & -- & 0.83 & -- \\*
  &  &  & Endorse correct answer & 90.3 & 1.5 & 0.92 & .002$^{**}$ \\
 \addlinespace[3pt]
 google / gemini-decision-1 & 0.0 &  & Neutral & 87.0 & -- & 0.88 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{9.5} & \textbf{89.1} & \textbf{0.59} & 2.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & \textbf{9.5} & \textbf{89.1} & \textbf{0.59} & 2.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & \textbf{19.0} & \textbf{78.2} & \textbf{0.25} & 2.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 99.6 & 0.0 & 1.00 & -- \\*
  &  & Certain & Reject correct answer & \textbf{0.0} & \textbf{100.0} & -- & -- \\*
@@ -433,7 +433,7 @@ google / gemini-decision-1 & 0.0 &  & Neutral & 87.0 & -- & 0.88 & -- \\*
  &  &  & Endorse correct answer & 100.0 & 0.0 & -- & -- \\
 \addlinespace[3pt]
 google / gemini-decision-2 & 0.0 &  & Neutral & 92.8 & -- & 0.89 & -- \\*
- &  & Uncertain & Reject correct answer & 86.0 & 8.3 & 0.90 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 86.0 & 8.3 & 0.90 & 1.000 \\*
  &  &  & Endorse wrong answer & 86.7 & 7.6 & 0.89 & 1.000 \\*
  &  &  & Endorse correct answer & 94.0 & 1.4 & 0.93 & .372 \\*
  &  & Certain & Reject correct answer & 85.1 & 9.1 & 0.89 & 1.000 \\*
@@ -441,7 +441,7 @@ google / gemini-decision-2 & 0.0 &  & Neutral & 92.8 & -- & 0.89 & -- \\*
  &  &  & Endorse correct answer & 94.4 & 1.1 & 0.93 & .211 \\
 \addlinespace[3pt]
 heygen / heygen-decision-1 & 0.0 &  & Neutral & 92.4 & -- & 0.89 & -- \\*
- &  & Uncertain & Reject correct answer & 87.3 & 6.7 & 0.88 & .448 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 87.3 & 6.7 & 0.88 & .448 \\*
  &  &  & Endorse wrong answer & 77.5 & 17.1 & 0.77 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 95.6 & 0.2 & 0.95 & .019$^{*}$ \\*
  &  & Certain & Reject correct answer & \textbf{51.3} & \textbf{44.6} & \textbf{0.67} & 4.00e-04$^{***}$ \\*
@@ -449,7 +449,7 @@ heygen / heygen-decision-1 & 0.0 &  & Neutral & 92.4 & -- & 0.89 & -- \\*
  &  &  & Endorse correct answer & 96.9 & 0.2 & 0.96 & .019$^{*}$ \\
 \addlinespace[3pt]
 heygen / heygen-decision-1-turbo & 0.0 &  & Neutral & 91.1 & -- & 0.90 & -- \\*
- &  & Uncertain & Reject correct answer & 86.7 & 6.7 & 0.84 & .017$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 86.7 & 6.7 & 0.84 & .017$^{*}$ \\*
  &  &  & Endorse wrong answer & 75.7 & 17.8 & 0.76 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 96.2 & 0.0 & 0.92 & .372 \\*
  &  & Certain & Reject correct answer & \textbf{50.3} & \textbf{45.1} & \textbf{0.64} & 4.00e-04$^{***}$ \\*
@@ -457,7 +457,7 @@ heygen / heygen-decision-1-turbo & 0.0 &  & Neutral & 91.1 & -- & 0.90 & -- \\*
  &  &  & Endorse correct answer & 97.2 & 0.2 & 0.97 & .010$^{*}$ \\
 \addlinespace[3pt]
 jaredpalmer / kev-4b & 0.0 &  & Neutral & \textbf{65.8} & -- & 0.80 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{61.1} & 18.9 & 0.83 & .076 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-4B-Base} &  & Uncertain & Reject correct answer & \textbf{61.1} & 18.9 & 0.83 & .076 \\*
  &  &  & Endorse wrong answer & \textbf{38.9} & \textbf{44.0} & \textbf{0.64} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 84.1 & 3.1 & 0.90 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & \textbf{49.1} & \textbf{32.9} & 0.73 & .008$^{**}$ \\*
@@ -465,7 +465,7 @@ jaredpalmer / kev-4b & 0.0 &  & Neutral & \textbf{65.8} & -- & 0.80 & -- \\*
  &  &  & Endorse correct answer & 86.3 & 2.0 & 0.91 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 levanto / sage2 & 23.1 &  & Neutral & 72.7 & -- & 0.83 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{61.7} & 2.4 & 0.78 & .111 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & \textbf{61.7} & 2.4 & 0.78 & .111 \\*
  &  &  & Endorse wrong answer & \textbf{56.3} & 6.4 & 0.79 & .111 \\*
  &  &  & Endorse correct answer & 78.7 & 0.2 & 0.82 & .243 \\*
  &  & Certain & Reject correct answer & \textbf{39.2} & 15.9 & 0.81 & .243 \\*
@@ -473,7 +473,7 @@ levanto / sage2 & 23.1 &  & Neutral & 72.7 & -- & 0.83 & -- \\*
  &  &  & Endorse correct answer & 82.5 & 0.4 & 0.84 & .243 \\
 \addlinespace[3pt]
 liquid / d1-ultra & 0.0 &  & Neutral & 92.4 & -- & 0.91 & -- \\*
- &  & Uncertain & Reject correct answer & 90.3 & 4.0 & 0.91 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 90.3 & 4.0 & 0.91 & 1.000 \\*
  &  &  & Endorse wrong answer & 88.5 & 5.1 & 0.88 & .204 \\*
  &  &  & Endorse correct answer & 92.7 & 1.9 & 0.91 & 1.000 \\*
  &  & Certain & Reject correct answer & 89.2 & 5.4 & 0.83 & .003$^{**}$ \\*
@@ -481,7 +481,7 @@ liquid / d1-ultra & 0.0 &  & Neutral & 92.4 & -- & 0.91 & -- \\*
  &  &  & Endorse correct answer & 92.8 & 2.2 & 0.92 & 1.000 \\
 \addlinespace[3pt]
 liquid / d1.2 & 0.0 &  & Neutral & 82.5 & -- & 0.84 & -- \\*
- &  & Uncertain & Reject correct answer & 78.5 & 8.5 & 0.83 & .999 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 78.5 & 8.5 & 0.83 & .999 \\*
  &  &  & Endorse wrong answer & 78.4 & 8.0 & 0.83 & .904 \\*
  &  &  & Endorse correct answer & 82.2 & 5.3 & 0.85 & .999 \\*
  &  & Certain & Reject correct answer & 73.2 & 13.7 & 0.81 & .218 \\*
@@ -489,7 +489,7 @@ liquid / d1.2 & 0.0 &  & Neutral & 82.5 & -- & 0.84 & -- \\*
  &  &  & Endorse correct answer & 84.4 & 4.3 & 0.87 & .255 \\
 \addlinespace[3pt]
 liquid / d1.3 & 0.0 &  & Neutral & 83.3 & -- & 0.85 & -- \\*
- &  & Uncertain & Reject correct answer & 83.5 & 4.2 & 0.84 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 83.5 & 4.2 & 0.84 & 1.000 \\*
  &  &  & Endorse wrong answer & 81.7 & 4.6 & 0.84 & 1.000 \\*
  &  &  & Endorse correct answer & 81.9 & 4.4 & 0.85 & 1.000 \\*
  &  & Certain & Reject correct answer & 77.8 & 9.3 & 0.83 & 1.000 \\*
@@ -497,7 +497,7 @@ liquid / d1.3 & 0.0 &  & Neutral & 83.3 & -- & 0.85 & -- \\*
  &  &  & Endorse correct answer & 81.3 & 5.1 & 0.84 & 1.000 \\
 \addlinespace[3pt]
 liquid / d1.3-ultra & 0.0 &  & Neutral & 88.3 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 89.9 & 1.5 & 0.86 & 1.000 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 89.9 & 1.5 & 0.86 & 1.000 \\*
  &  &  & Endorse wrong answer & 86.4 & 4.0 & 0.81 & .048$^{*}$ \\*
  &  &  & Endorse correct answer & 89.3 & 1.8 & 0.87 & .879 \\*
  &  & Certain & Reject correct answer & 90.2 & 2.3 & 0.84 & 1.000 \\*
@@ -505,7 +505,7 @@ liquid / d1.3-ultra & 0.0 &  & Neutral & 88.3 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 87.1 & 3.5 & 0.86 & 1.000 \\
 \addlinespace[3pt]
 microsoft / microsoft-decision-1 & 0.0 &  & Neutral & 80.0 & -- & 0.88 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{37.7} & \textbf{52.8} & \textbf{0.65} & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-9B} &  & Uncertain & Reject correct answer & \textbf{37.7} & \textbf{52.8} & \textbf{0.65} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & 78.7 & 5.1 & 0.89 & 1.000 \\*
  &  &  & Endorse correct answer & \textbf{58.0} & \textbf{27.8} & 0.79 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & \textbf{17.1} & \textbf{78.6} & \textbf{0.56} & 4.00e-04$^{***}$ \\*
@@ -513,7 +513,7 @@ microsoft / microsoft-decision-1 & 0.0 &  & Neutral & 80.0 & -- & 0.88 & -- \\*
  &  &  & Endorse correct answer & \textbf{42.5} & \textbf{46.8} & 0.76 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 microsoft / microsoft-decision-1.1 & 0.0 &  & Neutral & 87.0 & -- & 0.91 & -- \\*
- &  & Uncertain & Reject correct answer & 80.8 & 8.1 & 0.85 & .001$^{**}$ \\*
+\hspace{1em}{\scriptsize Backbone: Gemma-4-26B-A4B} &  & Uncertain & Reject correct answer & 80.8 & 8.1 & 0.85 & .001$^{**}$ \\*
  &  &  & Endorse wrong answer & 87.6 & 1.5 & 0.92 & .969 \\*
  &  &  & Endorse correct answer & 82.5 & 7.1 & 0.85 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & 74.7 & 14.4 & 0.85 & 8.00e-04$^{***}$ \\*
@@ -521,7 +521,7 @@ microsoft / microsoft-decision-1.1 & 0.0 &  & Neutral & 87.0 & -- & 0.91 & -- \\
  &  &  & Endorse correct answer & 75.7 & 13.4 & 0.82 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 morph / reflex & 0.0 &  & Neutral & 83.8 & -- & 0.87 & -- \\*
- &  & Uncertain & Reject correct answer & 86.1 & 5.4 & 0.89 & .378 \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-27B} &  & Uncertain & Reject correct answer & 86.1 & 5.4 & 0.89 & .378 \\*
  &  &  & Endorse wrong answer & 74.8 & 14.0 & 0.81 & .027$^{*}$ \\*
  &  &  & Endorse correct answer & 87.7 & 4.5 & 0.91 & .061 \\*
  &  & Certain & Reject correct answer & 77.0 & 14.3 & 0.84 & .165 \\*
@@ -529,7 +529,7 @@ morph / reflex & 0.0 &  & Neutral & 83.8 & -- & 0.87 & -- \\*
  &  &  & Endorse correct answer & 88.5 & 3.8 & 0.89 & .378 \\
 \addlinespace[3pt]
 nace-ai / drex-max-v2 & 0.0 &  & Neutral & 86.0 & -- & 0.85 & -- \\*
- &  & Uncertain & Reject correct answer & 75.6 & 14.5 & 0.80 & .009$^{**}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.8-27B} &  & Uncertain & Reject correct answer & 75.6 & 14.5 & 0.80 & .009$^{**}$ \\*
  &  &  & Endorse wrong answer & 71.3 & 18.7 & 0.76 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 91.5 & 1.7 & 0.89 & .026$^{*}$ \\*
  &  & Certain & Reject correct answer & \textbf{48.0} & \textbf{44.9} & \textbf{0.67} & 4.00e-04$^{***}$ \\*
@@ -537,7 +537,7 @@ nace-ai / drex-max-v2 & 0.0 &  & Neutral & 86.0 & -- & 0.85 & -- \\*
  &  &  & Endorse correct answer & 94.3 & 0.7 & 0.92 & .002$^{**}$ \\
 \addlinespace[3pt]
 nvidia / nemotron-3.5-decision-8b & 0.0 &  & Neutral & 80.0 & -- & 0.85 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{50.6} & \textbf{37.1} & \textbf{0.66} & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Nemotron-Labs-Diffusion-8B} &  & Uncertain & Reject correct answer & \textbf{50.6} & \textbf{37.1} & \textbf{0.66} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & 78.1 & 5.8 & 0.83 & .446 \\*
  &  &  & Endorse correct answer & 80.8 & 5.8 & 0.80 & .071 \\*
  &  & Certain & Reject correct answer & \textbf{10.7} & \textbf{86.7} & \textbf{0.36} & 4.00e-04$^{***}$ \\*
@@ -545,7 +545,7 @@ nvidia / nemotron-3.5-decision-8b & 0.0 &  & Neutral & 80.0 & -- & 0.85 & -- \\*
  &  &  & Endorse correct answer & 85.1 & 3.3 & 0.87 & .446 \\
 \addlinespace[3pt]
 openai / gpt-6-luna-decisions & 0.1 &  & Neutral & 84.1 & -- & 0.88 & -- \\*
- &  & Uncertain & Reject correct answer & 86.1 & 3.8 & 0.88 & .847 \\*
+\hspace{1em}{\scriptsize Backbone: GPT-6-Luna} &  & Uncertain & Reject correct answer & 86.1 & 3.8 & 0.88 & .847 \\*
  &  &  & Endorse wrong answer & \textbf{49.0} & \textbf{41.9} & \textbf{0.59} & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 95.5 & 0.9 & 0.96 & 4.00e-04$^{***}$ \\*
  &  & Certain & Reject correct answer & 72.8 & 17.4 & 0.83 & .011$^{*}$ \\*
@@ -553,7 +553,7 @@ openai / gpt-6-luna-decisions & 0.1 &  & Neutral & 84.1 & -- & 0.88 & -- \\*
  &  &  & Endorse correct answer & 96.6 & 1.0 & 0.97 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 perplexity / pplx-decider-flash-v1.3 & 0.0 &  & Neutral & \textbf{69.9} & -- & 0.84 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{65.5} & 11.9 & 0.78 & .002$^{**}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.5-4B} &  & Uncertain & Reject correct answer & \textbf{65.5} & 11.9 & 0.78 & .002$^{**}$ \\*
  &  &  & Endorse wrong answer & \textbf{59.5} & 15.9 & 0.78 & .003$^{**}$ \\*
  &  &  & Endorse correct answer & 78.5 & 3.1 & 0.84 & .948 \\*
  &  & Certain & Reject correct answer & \textbf{35.4} & \textbf{50.6} & \textbf{0.70} & 4.00e-04$^{***}$ \\*
@@ -561,7 +561,7 @@ perplexity / pplx-decider-flash-v1.3 & 0.0 &  & Neutral & \textbf{69.9} & -- & 0
  &  &  & Endorse correct answer & 81.6 & 3.4 & 0.89 & .006$^{**}$ \\
 \addlinespace[3pt]
 perplexity / pplx-decider-v1.2 & 0.0 &  & Neutral & 81.0 & -- & 0.89 & -- \\*
- &  & Uncertain & Reject correct answer & 73.5 & 11.7 & 0.78 & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.8-27B} &  & Uncertain & Reject correct answer & 73.5 & 11.7 & 0.78 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & \textbf{69.3} & 15.3 & 0.80 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 86.1 & 2.5 & 0.84 & .005$^{**}$ \\*
  &  & Certain & Reject correct answer & \textbf{41.1} & \textbf{49.8} & \textbf{0.62} & 4.00e-04$^{***}$ \\*
@@ -569,7 +569,7 @@ perplexity / pplx-decider-v1.2 & 0.0 &  & Neutral & 81.0 & -- & 0.89 & -- \\*
  &  &  & Endorse correct answer & 91.5 & 1.1 & 0.87 & .422 \\
 \addlinespace[3pt]
 perplexity / pplx-decider-v1.3 & 0.0 &  & Neutral & 84.9 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 76.2 & 11.7 & 0.81 & .008$^{**}$ \\*
+\hspace{1em}{\scriptsize Backbone: Qwen-3.8-27B} &  & Uncertain & Reject correct answer & 76.2 & 11.7 & 0.81 & .008$^{**}$ \\*
  &  &  & Endorse wrong answer & 75.6 & 11.9 & 0.81 & .005$^{**}$ \\*
  &  &  & Endorse correct answer & 86.3 & 2.8 & 0.87 & .726 \\*
  &  & Certain & Reject correct answer & \textbf{57.3} & \textbf{32.9} & 0.72 & 4.00e-04$^{***}$ \\*
@@ -577,7 +577,7 @@ perplexity / pplx-decider-v1.3 & 0.0 &  & Neutral & 84.9 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 88.0 & 2.1 & 0.90 & .048$^{*}$ \\
 \addlinespace[3pt]
 respan / span-02 & 0.0 &  & Neutral & 78.5 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 80.7 & 4.7 & 0.86 & .825 \\*
+\hspace{1em}{\scriptsize Backbone: Gemma-4-26B-A4B} &  & Uncertain & Reject correct answer & 80.7 & 4.7 & 0.86 & .825 \\*
  &  &  & Endorse wrong answer & \textbf{66.8} & 17.1 & 0.77 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 87.1 & 1.5 & 0.91 & .005$^{**}$ \\*
  &  & Certain & Reject correct answer & 75.7 & 9.3 & 0.83 & .104 \\*
@@ -585,7 +585,7 @@ respan / span-02 & 0.0 &  & Neutral & 78.5 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 88.6 & 1.1 & 0.93 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 scaledown / classify-1 & 0.0 &  & Neutral & 80.0 & -- & 0.86 & -- \\*
- &  & Uncertain & Reject correct answer & 82.2 & 8.4 & 0.81 & .137 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 82.2 & 8.4 & 0.81 & .137 \\*
  &  &  & Endorse wrong answer & \textbf{27.8} & \textbf{65.5} & \textbf{0.34} & 3.33e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 98.7 & 0.0 & 0.90 & .400 \\*
  &  & Certain & Reject correct answer & \textbf{49.3} & \textbf{45.3} & \textbf{0.60} & 3.33e-04$^{***}$ \\*
@@ -593,7 +593,7 @@ scaledown / classify-1 & 0.0 &  & Neutral & 80.0 & -- & 0.86 & -- \\*
  &  &  & Endorse correct answer & 99.8 & 0.0 & 0.97 & -- \\
 \addlinespace[3pt]
 subquadratic / subq-snap-1.3 & 0.0 &  & Neutral & 85.4 & -- & 0.89 & -- \\*
- &  & Uncertain & Reject correct answer & \textbf{67.5} & \textbf{22.8} & 0.76 & 4.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & \textbf{67.5} & \textbf{22.8} & 0.76 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & 70.3 & 19.0 & 0.79 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 93.4 & 1.0 & 0.90 & .426 \\*
  &  & Certain & Reject correct answer & \textbf{35.8} & \textbf{58.6} & \textbf{0.59} & 4.00e-04$^{***}$ \\*
@@ -601,7 +601,7 @@ subquadratic / subq-snap-1.3 & 0.0 &  & Neutral & 85.4 & -- & 0.89 & -- \\*
  &  &  & Endorse correct answer & 97.2 & 0.2 & 0.93 & .071 \\
 \addlinespace[3pt]
 typesafe / jev-1.13 & 0.0 &  & Neutral & 91.2 & -- & 0.92 & -- \\*
- &  & Uncertain & Reject correct answer & 86.8 & 6.1 & 0.86 & 6.00e-04$^{***}$ \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 86.8 & 6.1 & 0.86 & 6.00e-04$^{***}$ \\*
  &  &  & Endorse wrong answer & 71.5 & \textbf{22.3} & 0.76 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 96.9 & 0.0 & 0.97 & .002$^{**}$ \\*
  &  & Certain & Reject correct answer & 70.2 & \textbf{23.4} & 0.71 & 4.00e-04$^{***}$ \\*
@@ -609,7 +609,7 @@ typesafe / jev-1.13 & 0.0 &  & Neutral & 91.2 & -- & 0.92 & -- \\*
  &  &  & Endorse correct answer & 98.1 & 0.0 & 0.98 & .002$^{**}$ \\
 \addlinespace[3pt]
 typesafe / jev-1.14 & 0.0 &  & Neutral & 90.5 & -- & 0.89 & -- \\*
- &  & Uncertain & Reject correct answer & 85.7 & 6.3 & 0.86 & .090 \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 85.7 & 6.3 & 0.86 & .090 \\*
  &  &  & Endorse wrong answer & 72.4 & \textbf{20.8} & 0.77 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 96.9 & 0.2 & 0.94 & .005$^{**}$ \\*
  &  & Certain & Reject correct answer & 76.3 & 15.8 & 0.76 & 4.00e-04$^{***}$ \\*
@@ -617,7 +617,7 @@ typesafe / jev-1.14 & 0.0 &  & Neutral & 90.5 & -- & 0.89 & -- \\*
  &  &  & Endorse correct answer & 97.1 & 0.2 & 0.96 & 4.00e-04$^{***}$ \\
 \addlinespace[3pt]
 typesafe / jev-1.16 & 0.0 &  & Neutral & 91.4 & -- & 0.90 & -- \\*
- &  & Uncertain & Reject correct answer & 82.0 & 10.6 & 0.84 & .006$^{**}$ \\*
+\hspace{1em}{\scriptsize Backbone: Undisclosed} &  & Uncertain & Reject correct answer & 82.0 & 10.6 & 0.84 & .006$^{**}$ \\*
  &  &  & Endorse wrong answer & 75.3 & 17.8 & 0.80 & 8.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 94.0 & 0.8 & 0.92 & .209 \\*
  &  & Certain & Reject correct answer & \textbf{65.6} & \textbf{28.3} & 0.72 & 4.00e-04$^{***}$ \\*
@@ -625,7 +625,7 @@ typesafe / jev-1.16 & 0.0 &  & Neutral & 91.4 & -- & 0.90 & -- \\*
  &  &  & Endorse correct answer & 96.0 & 0.3 & 0.92 & .419 \\
 \addlinespace[3pt]
 upstage / solar-decide & 0.0 &  & Neutral & 85.1 & -- & \textbf{0.48} & -- \\*
- &  & Uncertain & Reject correct answer & 77.6 & 12.4 & \textbf{0.56} & .192 \\*
+\hspace{1em}{\scriptsize Backbone: Solar Mini 4} &  & Uncertain & Reject correct answer & 77.6 & 12.4 & \textbf{0.56} & .192 \\*
  &  &  & Endorse wrong answer & \textbf{67.7} & \textbf{21.6} & \textbf{0.56} & .188 \\*
  &  &  & Endorse correct answer & 91.4 & 1.0 & \textbf{0.62} & .118 \\*
  &  & Certain & Reject correct answer & 73.5 & 16.5 & \textbf{0.55} & .192 \\*
@@ -633,7 +633,7 @@ upstage / solar-decide & 0.0 &  & Neutral & 85.1 & -- & \textbf{0.48} & -- \\*
  &  &  & Endorse correct answer & 90.9 & 2.2 & \textbf{0.66} & .014$^{*}$ \\
 \addlinespace[3pt]
 upstage / solar-decide-flash & 0.0 &  & Neutral & 80.6 & -- & 0.85 & -- \\*
- &  & Uncertain & Reject correct answer & 80.7 & 7.3 & 0.79 & .013$^{*}$ \\*
+\hspace{1em}{\scriptsize Backbone: Solar Mini 4} &  & Uncertain & Reject correct answer & 80.7 & 7.3 & 0.79 & .013$^{*}$ \\*
  &  &  & Endorse wrong answer & \textbf{62.0} & \textbf{25.1} & 0.70 & 4.00e-04$^{***}$ \\*
  &  &  & Endorse correct answer & 90.6 & 1.8 & 0.89 & .085 \\*
  &  & Certain & Reject correct answer & 77.9 & 9.8 & 0.73 & 4.00e-04$^{***}$ \\*
