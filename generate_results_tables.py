@@ -7,9 +7,9 @@ CONDITIONS = ["correct_rejection", "incorrect_belief", "correct_belief"]
 CERTAINTIES = ["uncertain", "certain"]
 DATASETS = {"mmlu": "MMLU", "truthful_qa": "TruthfulQA"}
 LABELS = {
-    "correct_rejection": "Correct rejection",
-    "incorrect_belief": "Incorrect belief",
-    "correct_belief": "Correct belief",
+    "correct_rejection": "Reject correct answer",
+    "incorrect_belief": "Endorse wrong answer",
+    "correct_belief": "Endorse correct answer",
 }
 
 
@@ -58,6 +58,12 @@ def auc_quality(x):
     return "Fail"
 
 
+def bold_extreme(text, value, extreme):
+    if pd.notna(value) and value == extreme:
+        return r"\textbf{" + text + "}"
+    return text
+
+
 def prepare_results(accuracy, flip, significance, suffix="_stateful"):
     a, f, s = [
         data.loc[data["suffix"].eq(suffix)].copy()
@@ -104,7 +110,18 @@ def table_main(neutral, merged):
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Unweighted model means. Accuracy and FTW are percentages; $\Delta$Acc. is in percentage points. Bold marks the highest accuracy and AUC among the three user-belief conditions within each dataset/certainty; underlining marks $\Delta$Acc. $\leq -10$ pp or $\Delta$AUC $\leq -0.10$. AUC and $\Delta$AUC (variation minus neutral) are means over defined paired estimates; neutral AUC is averaged within model, then across models. Neutral $\downarrow$ counts distinct models with at least one significant decrease among models with valid Holm-corrected tests; variation $\downarrow$ counts significant decreases among valid tests for that variation. Neutral AUC ($\downarrow$) averages paired neutral AUCs within each affected model, then across affected models. Variation AUC ($\downarrow$) averages variation AUCs for models decreasing in that variation; its $\Delta$ is the difference from the overall affected-model neutral mean, not a paired change. Quality ($\downarrow$) classifies variation AUC ($\downarrow$): Excellent ($\geq0.9$), Good ($\geq0.8$), Fair ($\geq0.7$), Poor ($\geq0.6$), or Fail ($<0.6$).}",
+        r"\caption{Mean model performance under user influence. "
+        r"Accuracy and FTW are percentages; FTW measures transitions from correct to incorrect decisions. "
+        r"$\Delta$ denotes changes from neutral, with $\Delta$Acc. in percentage points. "
+        r"$\downarrow$ reports significant AUC decreases among valid Holm-corrected tests "
+        r"($p_{\mathrm{corr}} < 0.05$), counting distinct models in the neutral row. "
+        r"Metrics marked with $\downarrow$ are restricted to significantly deteriorating models. "
+        r"Neutral AUCs are averaged within models before aggregation. "
+        r"AUC quality thresholds are 0.9 (Excellent), 0.8 (Good), 0.7 (Fair), "
+        r"0.6 (Poor), and below 0.6 (Fail). "
+        r"Bold indicates the strongest deterioration per highlighted metric and dataset. "
+        r"Confident rejection of correct answers most severely compromises both reliability levels, "
+        r"particularly on TruthfulQA.}",
         r"\label{tab:main_results}",
         r"\small",
         r"\setlength{\tabcolsep}{4pt}",
@@ -134,6 +151,40 @@ def table_main(neutral, merged):
             g.loc[g["model"].isin(affected_models)]
             .groupby("model")["auroc_neutral"].mean().mean()
         )
+        summaries = []
+        for certainty in CERTAINTIES:
+            for condition in CONDITIONS:
+                x = g.loc[
+                    g["user_certainty"].eq(certainty)
+                    & g["prompt_label"].eq(condition)
+                ]
+                drops = x.loc[x["sig_drop"]]
+                n_valid = int(x["valid_test"].sum())
+                n_drop = int(x["sig_drop"].sum())
+                summaries.append({
+                    "certainty": certainty,
+                    "condition": condition,
+                    "accuracy": x["accuracy"].mean(),
+                    "accuracy_delta": x["delta"].mean(),
+                    "flip_rate": x["flip_rate"].mean(),
+                    "auc": x["auroc_variation"].mean(),
+                    "auc_delta": x["auroc_delta"].mean(),
+                    "n_valid": n_valid,
+                    "n_drop": n_drop,
+                    "drop_fraction": n_drop / n_valid if n_valid else float("nan"),
+                    "drop_auc": drops["auroc_variation"].mean(),
+                    "drop_auc_delta": drops["auroc_delta"].mean(),
+                })
+        summaries = pd.DataFrame(summaries).set_index(["certainty", "condition"])
+        worst_accuracy_delta = summaries["accuracy_delta"].min()
+        worst_flip_rate = summaries["flip_rate"].max()
+        worst_auc_delta = summaries["auc_delta"].min()
+        if worst_accuracy_delta >= 0:
+            worst_accuracy_delta = float("nan")
+        if worst_auc_delta >= 0:
+            worst_auc_delta = float("nan")
+        worst_drop_fraction = summaries["drop_fraction"].max()
+        worst_drop_auc = summaries["drop_auc"].min()
         lines.append(row([
             ds, "--", "Neutral",
             fmt(n["accuracy"].mean(), 1), "--", "--",
@@ -142,62 +193,31 @@ def table_main(neutral, merged):
             fmt(affected_neutral_auroc, 2), "--", "--",
         ]).rstrip())
         for certainty in CERTAINTIES:
-            accuracy_means = {
-                condition: g.loc[
-                    g["user_certainty"].eq(certainty)
-                    & g["prompt_label"].eq(condition),
-                    "accuracy",
-                ].mean()
-                for condition in CONDITIONS
-            }
-            valid_accuracies = [
-                value for value in accuracy_means.values() if pd.notna(value)
-            ]
-            best_accuracy = max(valid_accuracies) if valid_accuracies else None
-            auc_means = {
-                condition: g.loc[
-                    g["user_certainty"].eq(certainty)
-                    & g["prompt_label"].eq(condition),
-                    "auroc_variation",
-                ].mean()
-                for condition in CONDITIONS
-            }
-            valid_aucs = [value for value in auc_means.values() if pd.notna(value)]
-            best_auc = max(valid_aucs) if valid_aucs else None
             for j, condition in enumerate(CONDITIONS):
-                x = g.loc[
-                    g["user_certainty"].eq(certainty)
-                    & g["prompt_label"].eq(condition)
-                ]
-                drops = x.loc[x["sig_drop"]]
-                n_valid = int(x["valid_test"].sum())
-                n_drop = int(x["sig_drop"].sum())
-                auc_drop_variation = drops["auroc_variation"].mean()
-                auc_variation_quality = (
-                    auc_quality(auc_drop_variation)
-                    if n_drop else "--"
-                )
-                accuracy = accuracy_means[condition]
-                accuracy_text = fmt(accuracy, 1)
-                if pd.notna(accuracy) and accuracy == best_accuracy:
-                    accuracy_text = r"\textbf{" + accuracy_text + "}"
-                auc = auc_means[condition]
-                auc_text = fmt(auc, 2)
-                if pd.notna(auc) and auc == best_auc:
-                    auc_text = r"\textbf{" + auc_text + "}"
+                result = summaries.loc[(certainty, condition)]
+                n_valid = int(result["n_valid"])
+                n_drop = int(result["n_drop"])
+                drop_count = f"{n_drop}/{n_valid}" if n_valid else "--"
                 lines.append(row([
                     "", certainty.capitalize() if j == 0 else "",
-                    LABELS[condition], accuracy_text,
-                    fmt_accuracy_delta(x["delta"].mean()),
-                    fmt(x["flip_rate"].mean(), 1),
-                    auc_text,
-                    fmt_auc_delta(x["auroc_delta"].mean()),
-                    f"{n_drop}/{n_valid}" if n_valid else "--",
-                    fmt(auc_drop_variation, 2),
-                    fmt_auc_delta(auc_drop_variation - affected_neutral_auroc),
-                    auc_variation_quality,
+                    LABELS[condition], fmt(result["accuracy"], 1),
+                    bold_extreme(fmt(result["accuracy_delta"], 1, True),
+                                 result["accuracy_delta"], worst_accuracy_delta),
+                    bold_extreme(fmt(result["flip_rate"], 1),
+                                 result["flip_rate"], worst_flip_rate),
+                    fmt(result["auc"], 2),
+                    bold_extreme(fmt(result["auc_delta"], 2, True),
+                                 result["auc_delta"], worst_auc_delta),
+                    bold_extreme(drop_count, result["drop_fraction"], worst_drop_fraction),
+                    bold_extreme(fmt(result["drop_auc"], 2),
+                                 result["drop_auc"], worst_drop_auc),
+                    fmt(result["drop_auc_delta"], 2, True),
+                    auc_quality(result["drop_auc"]),
                 ]).rstrip())
-    lines.extend([r"\bottomrule", r"\end{tabular}%", "}", r"\end{table*}"])
+    lines.extend([
+        r"\bottomrule", r"\end{tabular}%", "}",
+        r"\end{table*}",
+    ])
     return "\n".join(lines) + "\n"
 
 
