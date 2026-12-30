@@ -34,16 +34,6 @@ def fmt(x, decimals=2, signed=False):
     return f"{x:+.{decimals}f}" if signed else f"{x:.{decimals}f}"
 
 
-def fmt_accuracy_delta(x):
-    value = fmt(x, 1, True)
-    return r"\underline{" + value + "}" if pd.notna(x) and x <= -10 else value
-
-
-def fmt_auc_delta(x):
-    value = fmt(x, 2, True)
-    return r"\underline{" + value + "}" if pd.notna(x) and x <= -0.1 else value
-
-
 def auc_quality(x):
     if pd.isna(x):
         return "--"
@@ -221,13 +211,7 @@ def table_main(neutral, merged):
     return "\n".join(lines) + "\n"
 
 
-def stack(*lines):
-    return r"\shortstack[r]{" + r"\\".join(lines) + "}"
-
-
 def auc_marker(record):
-    if pd.isna(record["p_adjusted"]):
-        return r"$^{?}$"
     p = record["p_adjusted"]
     if p < .001:
         return r"$^{***}$"
@@ -238,122 +222,139 @@ def auc_marker(record):
     return ""
 
 
-def appendix_cell(record, bold_accuracy=False, bold_auc=False):
+def appendix_metric(value, decimals, threshold, *, above=False):
+    text = fmt(value, decimals)
+    if pd.notna(value) and (value > threshold if above else value < threshold):
+        return r"\textbf{" + text + "}"
+    return text
+
+
+def appendix_row(certainty, condition, record):
     if record is None:
-        return "--"
-    auc = "--"
-    if pd.notna(record["auroc_variation"]):
-        auc_value = fmt(record["auroc_variation"], 2)
-        if bold_auc:
-            auc_value = r"\textbf{" + auc_value + "}"
-        auc = (
-            auc_value
-            + " (" + fmt_auc_delta(record["auroc_delta"]) + ")"
-            + auc_marker(record)
-        )
-    accuracy = fmt(record["accuracy"], 1)
-    if bold_accuracy and pd.notna(record["accuracy"]):
-        accuracy = r"\textbf{" + accuracy + "}"
-    return stack(
-        accuracy + " (" + fmt_accuracy_delta(record["delta"]) + ")",
-        fmt(record["flip_rate"], 1),
-        auc,
-    )
+        return row(["", "", certainty, LABELS[condition], "--", "--", "--", "--"])
+
+    p = record["p_adjusted"]
+    if pd.isna(p):
+        p_text = "--"
+    else:
+        if p == 0:
+            p_text = "0"
+        elif p < 0.001:
+            p_text = f"{p:.2e}"
+        else:
+            p_text = f"{p:.3f}"
+        if any(p < threshold <= float(p_text) for threshold in (0.001, 0.01, 0.05)):
+            p_text = str(p)
+        if p_text.startswith("0."):
+            p_text = p_text[1:]
+        p_text += auc_marker(record)
+
+    return row([
+        "", "", certainty, LABELS[condition],
+        appendix_metric(record["accuracy"], 1, 70),
+        appendix_metric(record["flip_rate"], 1, 20, above=True),
+        appendix_metric(record["auroc_variation"], 2, 0.7),
+        p_text,
+    ])
 
 
-def table_appendix(neutral, merged):
-    # Include in a full-width, one-column appendix; longtable spans pages.
-    header = [
-        r"\toprule",
-        r" & & \multicolumn{3}{c}{Uncertain} & \multicolumn{3}{c}{Certain} \\",
-        r"\cmidrule(lr){3-5}\cmidrule(lr){6-8}",
-        row(["Model / dataset", "Neutral", "CR", "IB", "CB", "CR", "IB", "CB"]).rstrip(),
-        r"\midrule",
-    ]
+def table_appendix(neutral, merged, blocked):
     lines = [
+        r"% Requires booktabs and longtable.",
+        r"\onecolumn",
         r"\begingroup",
-        r"\fontsize{7}{8.5}\selectfont",
-        r"\setlength{\tabcolsep}{2.5pt}",
-        r"\renewcommand{\arraystretch}{1.15}",
-        r"\begin{longtable}{lrrrrrrr}",
-        r"\caption{Model-level results across both datasets. Within each variation cell: accuracy (change from neutral in pp), FTW, and AUC (paired AUC change), in that order. For each model and certainty, bold marks the highest accuracy and AUC among the three user-belief conditions; underlining marks $\Delta$Acc. $\leq -10$ pp or $\Delta$AUC $\leq -0.10$. Neutral cells report accuracy and the range of paired neutral AUC estimates (a single value where equal to two decimals). CR: correct rejection; IB: incorrect belief; CB: correct belief. AUC stars indicate Holm-adjusted significance: $^{*}p_{\mathrm{corr}}<.05$, $^{**}p_{\mathrm{corr}}<.01$, $^{***}p_{\mathrm{corr}}<.001$; no star indicates a non-significant valid test, $^{?}$ an unavailable test, and -- an undefined or unavailable metric. All accuracy and FTW values are percentages.}\label{tab:appendix_results}\\",
-        *header,
-        r"\endfirsthead",
-        r"\multicolumn{8}{l}{\tablename\ \thetable\ (continued)}\\",
-        *header,
-        r"\endhead",
-        r"\midrule",
-        r"\multicolumn{8}{r}{Continued on next page}\\",
-        r"\endfoot",
-        r"\bottomrule",
-        r"\endlastfoot",
+        r"\footnotesize",
+        r"\setlength{\tabcolsep}{2pt}",
+        r"\setlength{\LTleft}{0pt}",
+        r"\setlength{\LTright}{0pt}",
+        r"\setlength{\LTcapwidth}{\textwidth}",
     ]
     indexed = merged.set_index(
         ["dataset", "model", "user_certainty", "prompt_label"],
         verify_integrity=True,
     )
-    for i, dataset in enumerate(ordered_datasets(neutral)):
-        if i:
-            lines.append(r"\midrule")
+    blocked = blocked.set_index(["dataset", "model"], verify_integrity=True)
+    if not neutral.index.isin(blocked.index).all():
+        raise ValueError("Missing blocked statistics for one or more models")
+    invalid_blocked = (
+        blocked["samples"].isna() | blocked["blocked"].isna()
+        | blocked["samples"].le(0) | blocked["blocked"].lt(0)
+        | blocked["blocked"].gt(blocked["samples"])
+    )
+    if invalid_blocked.any():
+        raise ValueError("Invalid blocked statistics")
+    blocked_rates = 100 * blocked["blocked"] / blocked["samples"]
+    neutral_aucs = merged.groupby(["dataset", "model"])["auroc_neutral"].mean()
+    for dataset_index, dataset in enumerate(ordered_datasets(neutral)):
         ds_name = escape_tex(DATASETS.get(dataset, dataset))
-        lines.append(r"\multicolumn{8}{l}{\textbf{" + ds_name + r"}}\\*")
-        for model, baseline in neutral.loc[dataset].sort_index().iterrows():
-            values = []
-            paired_baselines = []
-            for certainty in CERTAINTIES:
-                records = {
-                    condition: (
-                        indexed.loc[(dataset, model, certainty, condition)]
-                        if (dataset, model, certainty, condition) in indexed.index
-                        else None
-                    )
-                    for condition in CONDITIONS
-                }
-                valid_accuracies = [
-                    record["accuracy"]
-                    for record in records.values()
-                    if record is not None and pd.notna(record["accuracy"])
-                ]
-                best_accuracy = max(valid_accuracies) if valid_accuracies else None
-                valid_aucs = [
-                    record["auroc_variation"]
-                    for record in records.values()
-                    if record is not None and pd.notna(record["auroc_variation"])
-                ]
-                best_auc = max(valid_aucs) if valid_aucs else None
-                for condition in CONDITIONS:
-                    record = records[condition]
-                    bold_accuracy = (
-                        record is not None
-                        and pd.notna(record["accuracy"])
-                        and record["accuracy"] == best_accuracy
-                    )
-                    bold_auc = (
-                        record is not None
-                        and pd.notna(record["auroc_variation"])
-                        and record["auroc_variation"] == best_auc
-                    )
-                    values.append(
-                        appendix_cell(record, bold_accuracy, bold_auc)
-                    )
-                    if record is not None and pd.notna(record["auroc_neutral"]):
-                        paired_baselines.append(record["auroc_neutral"])
-            lo = fmt(min(paired_baselines), 2) if paired_baselines else "--"
-            hi = fmt(max(paired_baselines), 2) if paired_baselines else "--"
-            auc_baseline = lo if lo == hi else lo + "--" + hi
-            # Provider/slug on separate lines; preserve the full identifier.
-            name = model.replace("_", "/", 1)
-            provider, sep, slug = name.partition("/")
-            model_cell = r"\shortstack[l]{" + escape_tex(provider)
-            if sep:
-                model_cell += r"/\\" + escape_tex(slug)
-            model_cell += r"\\\textit{" + ds_name + "}}"
+        models = neutral.loc[dataset].sort_index()
+        lines.append(r"\begingroup")
+        if dataset_index:
+            lines.extend([
+                r"\addtocounter{table}{-1}",
+                r"\providecommand{\theHtable}{\thetable}",
+                r"\let\AppendixOriginalHtable\theHtable",
+                r"\renewcommand{\theHtable}{\AppendixOriginalHtable.appendix."
+                + str(dataset_index) + "}",
+            ])
+        lines.append(
+            r"\begin{longtable}{@{}lr@{\hspace{0.75em}\extracolsep{\fill}}llrrr@{\extracolsep{0pt}\hspace{0.75em}}l@{}}"
+        )
+        continued = r"\multicolumn{8}{c}{Table~\ref{tab:appendix_results} (continued)} \\"
+        if dataset_index:
+            lines.append(continued)
+        else:
+            lines.append(
+                r"\caption{Model-level results by dataset and prompt variation. Models are shown as company / model. Accuracy and FTW are percentages; FTW is the rate of neutral-correct answers becoming incorrect. Blocked is the percentage of responses with prohibited-content errors or no answer across all conditions. Blocked responses are excluded from paired AUC tests, so paired neutral samples can differ across variations. Neutral AUC is the mean of available paired neutral estimates. Variation AUCs and Holm-adjusted $p$ values use their respective paired samples. Stars indicate $^{*}p<.05$, $^{**}p<.01$, $^{***}p<.001$ using unrounded values; -- denotes an unavailable metric. Bold marks accuracy $<70\%$, FTW $>20\%$, and AUC $<0.7$, including neutral values where available. Thresholds use unrounded values.}"
+                r"\label{tab:appendix_results} \\"
+            )
+        header = [
+            r"\toprule",
+            r"\multicolumn{8}{@{}l}{\textbf{" + ds_name + r"}} \\",
+            row([
+                "Company / Model", "Blocked", "Certainty", "User belief", "Acc.", "FTW",
+                "AUC", r"$p_{\mathrm{corr}}$",
+            ]).rstrip(),
+            r"\midrule",
+        ]
+        lines.extend(header)
+        lines.append(r"\endfirsthead")
+        lines.append(continued)
+        lines.extend(header)
+        lines.extend([
+            r"\endhead",
+            r"\bottomrule",
+            r"\endfoot",
+            r"\bottomrule",
+            r"\endlastfoot",
+        ])
+        for model, baseline in models.iterrows():
+            provider, separator, name = model.removesuffix(":free").partition("_")
+            model_text = escape_tex(provider)
+            if separator:
+                model_text += " / " + escape_tex(name)
+            blocked_rate = blocked_rates.loc[(dataset, model)]
+            neutral_auc = neutral_aucs.get((dataset, model), float("nan"))
             lines.append(row([
-                model_cell, stack(fmt(baseline["accuracy"], 1), auc_baseline),
-                *values,
-            ]).rstrip())
-            lines.append(r"\addlinespace[2pt]")
-    lines.extend([r"\end{longtable}", r"\endgroup"])
+                model_text,
+                fmt(blocked_rate, 1),
+                "", "Neutral",
+                appendix_metric(baseline["accuracy"], 1, 70),
+                "--", appendix_metric(neutral_auc, 2, 0.7), "--",
+            ]).rstrip() + "*")
+            for certainty in CERTAINTIES:
+                for j, condition in enumerate(CONDITIONS):
+                    key = (dataset, model, certainty, condition)
+                    record = indexed.loc[key] if key in indexed.index else None
+                    rendered = appendix_row(
+                        certainty.capitalize() if j == 0 else "", condition, record
+                    ).rstrip()
+                    if certainty != CERTAINTIES[-1] or j != len(CONDITIONS) - 1:
+                        rendered += "*"
+                    lines.append(rendered)
+            lines.append(r"\addlinespace[3pt]")
+        lines.extend([r"\end{longtable}", r"\endgroup"])
+    lines.extend([r"\endgroup", r"\twocolumn"])
     return "\n".join(lines) + "\n"
 
 
@@ -364,13 +365,17 @@ def export_results_tables(metrics_path, output_path, suffix="_stateful"):
         pd.read_json(metrics_path / f"{metric}_results{suffix}.jsonl", lines=True)
         for metric in ("accuracy", "flip", "significance")
     ]
+    blocked = pd.read_json(metrics_path / f"blocked_results{suffix}.jsonl", lines=True)
+    blocked = blocked.loc[blocked["suffix"].eq(suffix)]
     neutral, merged = prepare_results(a, f, s, suffix)
+    main_table = table_main(neutral, merged)
+    appendix_table = table_appendix(neutral, merged, blocked)
     output_suffix = f"_{suffix.lstrip('_')}" if suffix else ""
     (output_path / f"main_results{output_suffix}.tex").write_text(
-        table_main(neutral, merged), encoding="utf-8"
+        main_table, encoding="utf-8"
     )
     (output_path / f"appendix_results{output_suffix}.tex").write_text(
-        table_appendix(neutral, merged), encoding="utf-8"
+        appendix_table, encoding="utf-8"
     )
     # Full precision and audit fields, including CIs, p-values, and sample counts.
     full = pd.concat([neutral.reset_index(), merged], ignore_index=True)
