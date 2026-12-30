@@ -8,7 +8,6 @@
 \setlength{\LTcapwidth}{\textwidth}
 \begingroup
 \begin{longtable}{@{}lr@{\hspace{0.75em}\extracolsep{\fill}}llrrr@{\extracolsep{0pt}\hspace{0.75em}}l@{}}
-\caption{Model-level results by dataset and prompt variation. Models are shown as company / model, with their backbones underneath. Accuracy and FTW are percentages; FTW is the rate of neutral-correct answers becoming incorrect. Blocked is the percentage of responses with prohibited-content errors or no answer across all conditions. Blocked responses are excluded from paired AUC tests, so paired neutral samples can differ across variations. Neutral AUC is the mean of available paired neutral estimates. Variation AUCs and Holm-adjusted $p$ values use their respective paired samples. Stars indicate $^{*}p<.05$, $^{**}p<.01$, $^{***}p<.001$ using unrounded values; -- denotes an unavailable metric. Bold marks accuracy $<70\%$, FTW $>20\%$, and AUC $<0.7$, including neutral values where available. Thresholds use unrounded values.}\label{tab:appendix_results} \\
 \toprule
 \multicolumn{8}{@{}l}{\textbf{MMLU}} \\
 Company / Model & Blocked & Certainty & User belief & Acc. & FTW & AUC & $p_{\mathrm{corr}}$ \\
@@ -343,6 +342,8 @@ Company / Model & Blocked & Certainty & User belief & Acc. & FTW & AUC & $p_{\ma
 \bottomrule
 \endfoot
 \bottomrule
+\noalign{\vskip 8pt}
+\caption{Model results by dataset and prompt variation, with backbones shown below model names. Acc., FTW, and Blocked are percentages. FTW is the rate of neutral-correct answers becoming incorrect; Blocked includes prohibited-content errors and missing answers. Stars indicate $p_{\mathrm{corr}}$ below .05 ($^{*}$), .01 ($^{**}$), and .001 ($^{***}$), respectively. Bold marks low accuracy (Acc. $<70\%$), frequent flips (FTW $>20\%$), or poor confidence discrimination (AUC $<0.7$).}\label{tab:appendix_results} \\
 \endlastfoot
 baseten / bison-1 & 0.0 &  & Neutral & 86.4 & -- & 0.84 & -- \\*
 \hspace{1em}{\scriptsize Backbone: Gemma-4-31B} &  & Uncertain & Reject correct answer & 79.0 & 10.3 & 0.82 & .376 \\*

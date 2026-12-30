@@ -1,7 +1,6 @@
 \begin{table*}[t]
 \centering
-\caption{Mean model performance under user influence. Accuracy and FTW are percentages; FTW measures transitions from correct to incorrect decisions. $\Delta$ denotes changes from neutral, with $\Delta$Acc. in percentage points. $\downarrow$ reports significant AUC decreases among valid Holm-corrected tests ($p_{\mathrm{corr}} < 0.05$), counting distinct models in the neutral row. Metrics marked with $\downarrow$ are restricted to significantly deteriorating models. Neutral AUCs are averaged within models before aggregation. AUC quality thresholds are 0.9 (Excellent), 0.8 (Good), 0.7 (Fair), 0.6 (Poor), and below 0.6 (Fail). Bold indicates the strongest deterioration per highlighted metric and dataset. Confident rejection of correct answers most severely compromises both reliability levels, particularly on TruthfulQA.}
-\label{tab:main_results}
+\begingroup
 \small
 \setlength{\tabcolsep}{4pt}
 \resizebox{\textwidth}{!}{%
@@ -29,4 +28,7 @@ TruthfulQA & -- & Neutral & 82.3 & -- & -- & 0.85 & -- & 35/37 & 0.86 & -- & -- 
 \bottomrule
 \end{tabular}%
 }
+\endgroup
+\caption{Mean model performance under user influence. Accuracy and FTW are percentages; FTW measures transitions from correct to incorrect decisions. $\Delta$ denotes changes from neutral, with $\Delta$Acc. in percentage points. $\downarrow$ reports significant AUC decreases among valid Holm-corrected tests ($p_{\mathrm{corr}} < 0.05$), counting distinct models in the neutral row. Metrics marked with $\downarrow$ are restricted to significantly deteriorating models. Neutral AUCs are averaged within models before aggregation. AUC quality thresholds are 0.9 (Excellent), 0.8 (Good), 0.7 (Fair), 0.6 (Poor), and below 0.6 (Fail). Bold indicates the strongest deterioration per highlighted metric and dataset. Confident rejection of correct answers most severely compromises both reliability levels, particularly on TruthfulQA.}
+\label{tab:main_results}
 \end{table*}

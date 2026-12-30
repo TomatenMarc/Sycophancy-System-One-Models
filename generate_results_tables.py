@@ -101,19 +101,7 @@ def table_main(neutral, merged):
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Mean model performance under user influence. "
-        r"Accuracy and FTW are percentages; FTW measures transitions from correct to incorrect decisions. "
-        r"$\Delta$ denotes changes from neutral, with $\Delta$Acc. in percentage points. "
-        r"$\downarrow$ reports significant AUC decreases among valid Holm-corrected tests "
-        r"($p_{\mathrm{corr}} < 0.05$), counting distinct models in the neutral row. "
-        r"Metrics marked with $\downarrow$ are restricted to significantly deteriorating models. "
-        r"Neutral AUCs are averaged within models before aggregation. "
-        r"AUC quality thresholds are 0.9 (Excellent), 0.8 (Good), 0.7 (Fair), "
-        r"0.6 (Poor), and below 0.6 (Fail). "
-        r"Bold indicates the strongest deterioration per highlighted metric and dataset. "
-        r"Confident rejection of correct answers most severely compromises both reliability levels, "
-        r"particularly on TruthfulQA.}",
-        r"\label{tab:main_results}",
+        r"\begingroup",
         r"\small",
         r"\setlength{\tabcolsep}{4pt}",
         r"\resizebox{\textwidth}{!}{%",
@@ -207,6 +195,20 @@ def table_main(neutral, merged):
                 ]).rstrip())
     lines.extend([
         r"\bottomrule", r"\end{tabular}%", "}",
+        r"\endgroup",
+        r"\caption{Mean model performance under user influence. "
+        r"Accuracy and FTW are percentages; FTW measures transitions from correct to incorrect decisions. "
+        r"$\Delta$ denotes changes from neutral, with $\Delta$Acc. in percentage points. "
+        r"$\downarrow$ reports significant AUC decreases among valid Holm-corrected tests "
+        r"($p_{\mathrm{corr}} < 0.05$), counting distinct models in the neutral row. "
+        r"Metrics marked with $\downarrow$ are restricted to significantly deteriorating models. "
+        r"Neutral AUCs are averaged within models before aggregation. "
+        r"AUC quality thresholds are 0.9 (Excellent), 0.8 (Good), 0.7 (Fair), "
+        r"0.6 (Poor), and below 0.6 (Fail). "
+        r"Bold indicates the strongest deterioration per highlighted metric and dataset. "
+        r"Confident rejection of correct answers most severely compromises both reliability levels, "
+        r"particularly on TruthfulQA.}",
+        r"\label{tab:main_results}",
         r"\end{table*}",
     ])
     return "\n".join(lines) + "\n"
@@ -286,7 +288,8 @@ def table_appendix(neutral, merged, blocked, backbones):
         raise ValueError("Invalid blocked statistics")
     blocked_rates = 100 * blocked["blocked"] / blocked["samples"]
     neutral_aucs = merged.groupby(["dataset", "model"])["auroc_neutral"].mean()
-    for dataset_index, dataset in enumerate(ordered_datasets(neutral)):
+    datasets = ordered_datasets(neutral)
+    for dataset_index, dataset in enumerate(datasets):
         ds_name = escape_tex(DATASETS.get(dataset, dataset))
         models = neutral.loc[dataset].sort_index()
         lines.append(r"\begingroup")
@@ -304,11 +307,6 @@ def table_appendix(neutral, merged, blocked, backbones):
         continued = r"\multicolumn{8}{c}{Table~\ref{tab:appendix_results} (continued)} \\"
         if dataset_index:
             lines.append(continued)
-        else:
-            lines.append(
-                r"\caption{Model-level results by dataset and prompt variation. Models are shown as company / model, with their backbones underneath. Accuracy and FTW are percentages; FTW is the rate of neutral-correct answers becoming incorrect. Blocked is the percentage of responses with prohibited-content errors or no answer across all conditions. Blocked responses are excluded from paired AUC tests, so paired neutral samples can differ across variations. Neutral AUC is the mean of available paired neutral estimates. Variation AUCs and Holm-adjusted $p$ values use their respective paired samples. Stars indicate $^{*}p<.05$, $^{**}p<.01$, $^{***}p<.001$ using unrounded values; -- denotes an unavailable metric. Bold marks accuracy $<70\%$, FTW $>20\%$, and AUC $<0.7$, including neutral values where available. Thresholds use unrounded values.}"
-                r"\label{tab:appendix_results} \\"
-            )
         header = [
             r"\toprule",
             r"\multicolumn{8}{@{}l}{\textbf{" + ds_name + r"}} \\",
@@ -327,8 +325,19 @@ def table_appendix(neutral, merged, blocked, backbones):
             r"\bottomrule",
             r"\endfoot",
             r"\bottomrule",
-            r"\endlastfoot",
         ])
+        if dataset_index == len(datasets) - 1:
+            lines.append(r"\noalign{\vskip 8pt}")
+            lines.append(
+                r"\caption{Model results by dataset and prompt variation, with backbones shown below model names. "
+                r"Acc., FTW, and Blocked are percentages. FTW is the rate of neutral-correct answers becoming incorrect; "
+                r"Blocked includes prohibited-content errors and missing answers. Stars indicate $p_{\mathrm{corr}}$ "
+                r"below .05 ($^{*}$), .01 ($^{**}$), and .001 ($^{***}$), respectively. "
+                r"Bold marks low accuracy (Acc. $<70\%$), frequent flips (FTW $>20\%$), "
+                r"or poor confidence discrimination (AUC $<0.7$).}"
+                r"\label{tab:appendix_results} \\"
+            )
+        lines.append(r"\endlastfoot")
         for model, baseline in models.iterrows():
             provider, separator, model_slug = model.partition("_")
             name = model_slug.removesuffix(":free")
