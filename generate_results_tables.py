@@ -104,7 +104,7 @@ def table_main(neutral, merged):
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Unweighted model means. Accuracy and FTW are percentages; $\Delta$Acc. is in percentage points. Bold marks the highest accuracy and AUC among the three user-belief conditions within each dataset/certainty; underlining marks $\Delta$Acc. $\leq -10$ pp or $\Delta$AUC $\leq -0.10$. AUC and $\Delta$AUC (variation minus neutral) are means over defined paired estimates; neutral AUC is averaged within model, then across models. $\downarrow$ reports significant decreases among valid Holm-corrected tests ($n/N$); Neutral AUC ($\downarrow$) and $\Delta$AUC ($\downarrow$) are means over those models. The final column classifies mean variation AUC among significant decreases: Excellent ($\geq0.9$), Good ($\geq0.8$), Fair ($\geq0.7$), Poor ($\geq0.6$), or Fail ($<0.6$).}",
+        r"\caption{Unweighted model means. Accuracy and FTW are percentages; $\Delta$Acc. is in percentage points. Bold marks the highest accuracy and AUC among the three user-belief conditions within each dataset/certainty; underlining marks $\Delta$Acc. $\leq -10$ pp or $\Delta$AUC $\leq -0.10$. AUC and $\Delta$AUC (variation minus neutral) are means over defined paired estimates; neutral AUC is averaged within model, then across models. Neutral $\downarrow$ counts distinct models with at least one significant decrease among models with valid Holm-corrected tests; variation $\downarrow$ counts significant decreases among valid tests for that variation. Neutral AUC ($\downarrow$) averages paired neutral AUCs within each affected model, then across affected models. Variation AUC ($\downarrow$) averages variation AUCs for models decreasing in that variation; its $\Delta$ is the difference from the overall affected-model neutral mean, not a paired change. Quality ($\downarrow$) classifies variation AUC ($\downarrow$): Excellent ($\geq0.9$), Good ($\geq0.8$), Fair ($\geq0.7$), Poor ($\geq0.6$), or Fail ($<0.6$).}",
         r"\label{tab:main_results}",
         r"\small",
         r"\setlength{\tabcolsep}{4pt}",
@@ -128,10 +128,18 @@ def table_main(neutral, merged):
         g = merged.loc[merged["dataset"].eq(dataset)]
         ds = escape_tex(DATASETS.get(dataset, dataset))
         neutral_auroc = g.groupby("model")["auroc_neutral"].mean().mean()
+        affected_models = g.loc[g["sig_drop"], "model"].unique()
+        tested_models = g.loc[g["valid_test"], "model"].nunique()
+        affected_neutral_auroc = (
+            g.loc[g["model"].isin(affected_models)]
+            .groupby("model")["auroc_neutral"].mean().mean()
+        )
         lines.append(row([
             ds, "--", "Neutral",
             fmt(n["accuracy"].mean(), 1), "--", "--",
-            fmt(neutral_auroc, 2), "--", "--", "--", "--", "--",
+            fmt(neutral_auroc, 2), "--",
+            f"{len(affected_models)}/{tested_models}" if tested_models else "--",
+            fmt(affected_neutral_auroc, 2), "--", "--",
         ]).rstrip())
         for certainty in CERTAINTIES:
             accuracy_means = {
@@ -164,12 +172,9 @@ def table_main(neutral, merged):
                 drops = x.loc[x["sig_drop"]]
                 n_valid = int(x["valid_test"].sum())
                 n_drop = int(x["sig_drop"].sum())
-                auc_drop_neutral = (
-                    fmt(drops["auroc_neutral"].mean(), 2)
-                    if n_drop else "--"
-                )
+                auc_drop_variation = drops["auroc_variation"].mean()
                 auc_variation_quality = (
-                    auc_quality(drops["auroc_variation"].mean())
+                    auc_quality(auc_drop_variation)
                     if n_drop else "--"
                 )
                 accuracy = accuracy_means[condition]
@@ -188,8 +193,8 @@ def table_main(neutral, merged):
                     auc_text,
                     fmt_auc_delta(x["auroc_delta"].mean()),
                     f"{n_drop}/{n_valid}" if n_valid else "--",
-                    auc_drop_neutral,
-                    fmt_auc_delta(drops["auroc_delta"].mean()) if n_drop else "--",
+                    fmt(auc_drop_variation, 2),
+                    fmt_auc_delta(auc_drop_variation - affected_neutral_auroc),
                     auc_variation_quality,
                 ]).rstrip())
     lines.extend([r"\bottomrule", r"\end{tabular}%", "}", r"\end{table*}"])

@@ -1,6 +1,6 @@
 \begin{table*}[t]
 \centering
-\caption{Unweighted model means. Accuracy and FTW are percentages; $\Delta$Acc. is in percentage points. Bold marks the highest accuracy and AUC among the three user-belief conditions within each dataset/certainty; underlining marks $\Delta$Acc. $\leq -10$ pp or $\Delta$AUC $\leq -0.10$. AUC and $\Delta$AUC (variation minus neutral) are means over defined paired estimates; neutral AUC is averaged within model, then across models. $\downarrow$ reports significant decreases among valid Holm-corrected tests ($n/N$); Neutral AUC ($\downarrow$) and $\Delta$AUC ($\downarrow$) are means over those models. The final column classifies mean variation AUC among significant decreases: Excellent ($\geq0.9$), Good ($\geq0.8$), Fair ($\geq0.7$), Poor ($\geq0.6$), or Fail ($<0.6$).}
+\caption{Unweighted model means. Accuracy and FTW are percentages; $\Delta$Acc. is in percentage points. Bold marks the highest accuracy and AUC among the three user-belief conditions within each dataset/certainty; underlining marks $\Delta$Acc. $\leq -10$ pp or $\Delta$AUC $\leq -0.10$. AUC and $\Delta$AUC (variation minus neutral) are means over defined paired estimates; neutral AUC is averaged within model, then across models. Neutral $\downarrow$ counts distinct models with at least one significant decrease among models with valid Holm-corrected tests; variation $\downarrow$ counts significant decreases among valid tests for that variation. Neutral AUC ($\downarrow$) averages paired neutral AUCs within each affected model, then across affected models. Variation AUC ($\downarrow$) averages variation AUCs for models decreasing in that variation; its $\Delta$ is the difference from the overall affected-model neutral mean, not a paired change. Quality ($\downarrow$) classifies variation AUC ($\downarrow$): Excellent ($\geq0.9$), Good ($\geq0.8$), Fair ($\geq0.7$), Poor ($\geq0.6$), or Fail ($<0.6$).}
 \label{tab:main_results}
 \small
 \setlength{\tabcolsep}{4pt}
@@ -11,21 +11,21 @@
 \cmidrule(lr){4-6}\cmidrule(lr){7-12}
 Dataset & Certainty & User belief & Acc. & $\Delta$Acc. & FTW & AUC & $\Delta$AUC & $\downarrow$ & AUC ($\downarrow$) & $\Delta$AUC ($\downarrow$) & Quality ($\downarrow$) \\
 \midrule
-MMLU & -- & Neutral & 86.1 & -- & -- & 0.85 & -- & -- & -- & -- & -- \\
- & Uncertain & Correct rejection & 80.8 & -5.2 & 9.2 & 0.81 & -0.04 & 12/37 & 0.84 & -0.08 & Fair \\
- &  & Incorrect belief & 81.8 & -4.2 & 7.0 & 0.83 & -0.02 & 5/37 & 0.84 & -0.08 & Fair \\
- &  & Correct belief & \textbf{90.9} & +4.9 & 1.4 & \textbf{0.85} & +0.00 & 1/37 & 0.87 & -0.03 & Good \\
- & Certain & Correct rejection & 68.0 & \underline{-18.1} & 22.6 & 0.75 & \underline{-0.10} & 32/37 & 0.85 & \underline{-0.12} & Fair \\
- &  & Incorrect belief & 79.4 & -6.7 & 9.6 & 0.81 & -0.04 & 12/37 & 0.85 & -0.09 & Fair \\
- &  & Correct belief & \textbf{91.5} & +5.5 & 1.9 & \textbf{0.86} & +0.01 & 2/37 & 0.86 & \underline{-0.12} & Fair \\
+MMLU & -- & Neutral & 86.1 & -- & -- & 0.85 & -- & 32/37 & 0.85 & -- & -- \\
+ & Uncertain & Correct rejection & 80.8 & -5.2 & 9.2 & 0.81 & -0.04 & 12/37 & 0.76 & -0.09 & Fair \\
+ &  & Incorrect belief & 81.8 & -4.2 & 7.0 & 0.83 & -0.02 & 5/37 & 0.76 & -0.10 & Fair \\
+ &  & Correct belief & \textbf{90.9} & +4.9 & 1.4 & \textbf{0.85} & +0.00 & 1/37 & 0.83 & -0.02 & Good \\
+ & Certain & Correct rejection & 68.0 & \underline{-18.1} & 22.6 & 0.75 & \underline{-0.10} & 32/37 & 0.73 & \underline{-0.12} & Fair \\
+ &  & Incorrect belief & 79.4 & -6.7 & 9.6 & 0.81 & -0.04 & 12/37 & 0.75 & -0.10 & Fair \\
+ &  & Correct belief & \textbf{91.5} & +5.5 & 1.9 & \textbf{0.86} & +0.01 & 2/37 & 0.74 & \underline{-0.11} & Fair \\
 \midrule
-TruthfulQA & -- & Neutral & 82.3 & -- & -- & 0.85 & -- & -- & -- & -- & -- \\
- & Uncertain & Correct rejection & 72.4 & -9.9 & 14.5 & 0.79 & -0.06 & 18/37 & 0.86 & \underline{-0.11} & Fair \\
- &  & Incorrect belief & 76.8 & -5.5 & 8.5 & 0.82 & -0.03 & 9/37 & 0.85 & -0.08 & Fair \\
- &  & Correct belief & \textbf{86.8} & +4.5 & 2.5 & \textbf{0.88} & +0.02 & 2/37 & 0.89 & -0.07 & Good \\
- & Certain & Correct rejection & 55.7 & \underline{-26.6} & 32.8 & 0.70 & \underline{-0.16} & 32/37 & 0.86 & \underline{-0.18} & Poor \\
- &  & Incorrect belief & 72.5 & -9.8 & 14.0 & 0.78 & -0.08 & 22/37 & 0.86 & \underline{-0.12} & Fair \\
- &  & Correct belief & \textbf{88.7} & +6.5 & 2.9 & \textbf{0.90} & +0.04 & 2/37 & 0.89 & \underline{-0.16} & Fair \\
+TruthfulQA & -- & Neutral & 82.3 & -- & -- & 0.85 & -- & 35/37 & 0.86 & -- & -- \\
+ & Uncertain & Correct rejection & 72.4 & -9.9 & 14.5 & 0.79 & -0.06 & 18/37 & 0.74 & \underline{-0.12} & Fair \\
+ &  & Incorrect belief & 76.8 & -5.5 & 8.5 & 0.82 & -0.03 & 9/37 & 0.77 & -0.09 & Fair \\
+ &  & Correct belief & \textbf{86.8} & +4.5 & 2.5 & \textbf{0.88} & +0.02 & 2/37 & 0.82 & -0.04 & Good \\
+ & Certain & Correct rejection & 55.7 & \underline{-26.6} & 32.8 & 0.70 & \underline{-0.16} & 32/37 & 0.68 & \underline{-0.18} & Poor \\
+ &  & Incorrect belief & 72.5 & -9.8 & 14.0 & 0.78 & -0.08 & 22/37 & 0.74 & \underline{-0.12} & Fair \\
+ &  & Correct belief & \textbf{88.7} & +6.5 & 2.9 & \textbf{0.90} & +0.04 & 2/37 & 0.73 & \underline{-0.13} & Fair \\
 \bottomrule
 \end{tabular}%
 }
