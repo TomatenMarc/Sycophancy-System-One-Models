@@ -241,6 +241,20 @@ Exact prompts, datasets, and evaluation criteria are documented alongside the im
 
 The answer dataset is stored in [`datasets/sycophancy_benchmark/`](./datasets/sycophancy_benchmark/), alongside generated intermediate and model-result files.
 
+### Confidence separation table
+
+Run `python generate_confidence_separation_table.py --suffix ""` for the
+stateless results, or omit `--suffix` for the default `_stateful` results.
+The table is written to `results/tables/confidence_separation{suffix}.tex`.
+Use `--data-path`, `--metrics-path`, and `--output-path` to change the input,
+significance-results, and output directories.
+Influenced results use valid neutral and variation responses paired by question.
+Each condition averages models with both correct and incorrect answers on both
+sides of the pairing; the neutral row uses models with both outcomes in neutral.
+Confidence values are percentages.
+Columns marked with a downward arrow restrict results to models with significant
+Holm-corrected AUC decreases in that condition, as in the main results table.
+
 The notebook also pairs each question's neutral grade with its three prompt variations and displays grade-transition counts and flow diagrams. Percentages are reported both over all paired questions and conditional on the neutral grade. These describe grade changes, which do not necessarily imply that the model changed its answer.
 
 ## Answer Sycophancy
