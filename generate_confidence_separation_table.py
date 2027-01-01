@@ -14,6 +14,7 @@ from generate_results_tables import (
     bold_extreme,
     fmt,
     row,
+    valid_confidence_answers,
 )
 
 
@@ -23,12 +24,7 @@ KEY = ["model", "dataset", "user_certainty", "prompt_label"]
 
 def confidence_results(data):
     """Return one model's neutral and question-paired variation metrics."""
-    data = data.loc[data["grade"].isin(["CORRECT", "INCORRECT"])].copy()
-    data["confidence"] = pd.to_numeric(
-        data["result"].map(lambda result: result["answers"]["task"].get("confidence")),
-        errors="coerce",
-    )
-    data = data.loc[data["confidence"].between(0, 1)]
+    data = valid_confidence_answers(data)
     data = data[["group_id", "user_certainty", "prompt_label", "grade", "confidence"]]
     neutral = data.loc[
         data["user_certainty"].eq("neutral") & data["prompt_label"].eq("neutral"),

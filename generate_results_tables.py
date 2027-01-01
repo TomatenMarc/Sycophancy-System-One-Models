@@ -232,9 +232,38 @@ def appendix_metric(value, decimals, threshold, *, above=False):
     return text
 
 
-def appendix_row(certainty, condition, record, model_detail=""):
+def valid_confidence_answers(data):
+    data = data.loc[data["grade"].isin(["CORRECT", "INCORRECT"])].copy()
+    data["confidence"] = pd.to_numeric(
+        data["result"].map(lambda result: result["answers"]["task"].get("confidence")),
+        errors="coerce",
+    )
+    return data.loc[data["confidence"].between(0, 1)]
+
+
+def collect_appendix_confidence(neutral, data_path, suffix):
+    tables = []
+    for dataset, model in neutral.index:
+        filename = f"{dataset}_{suffix}.jsonl" if suffix else f"{dataset}.jsonl"
+        data = pd.read_json(Path(data_path) / model / filename, lines=True)
+        valid = valid_confidence_answers(data)
+        means = (
+            valid.groupby(["user_certainty", "prompt_label", "grade"])["confidence"]
+            .mean().unstack("grade").reindex(columns=["CORRECT", "INCORRECT"])
+            .rename(columns={"CORRECT": "correct", "INCORRECT": "incorrect"})
+            .mul(100)
+        )
+        tables.append(means)
+    return pd.concat(tables, keys=neutral.index, names=["dataset", "model"])
+
+
+def appendix_row(certainty, condition, record, model_detail="", confidence=None):
+    prefix = [model_detail] + ([""] if confidence is None else []) + [
+        certainty, LABELS[condition],
+    ]
+    confidence_cells = [] if confidence is None else [fmt(value, 1) for value in confidence]
     if record is None:
-        return row([model_detail, "", certainty, LABELS[condition], "--", "--", "--", "--"])
+        return row(prefix + ["--", "--"] + confidence_cells + ["--", "--"])
 
     p = record["p_adjusted"]
     if pd.isna(p):
@@ -252,16 +281,16 @@ def appendix_row(certainty, condition, record, model_detail=""):
             p_text = p_text[1:]
         p_text += auc_marker(record)
 
-    return row([
-        model_detail, "", certainty, LABELS[condition],
+    return row(prefix + [
         appendix_metric(record["accuracy"], 1, 70),
         appendix_metric(record["flip_rate"], 1, 20, above=True),
+    ] + confidence_cells + [
         appendix_metric(record["auroc_variation"], 2, 0.7),
         p_text,
     ])
 
 
-def table_appendix(neutral, merged, blocked, backbones):
+def table_appendix(neutral, merged, blocked, backbones, confidence=None):
     lines = [
         r"% Requires booktabs and longtable.",
         r"\onecolumn",
@@ -276,17 +305,27 @@ def table_appendix(neutral, merged, blocked, backbones):
         ["dataset", "model", "user_certainty", "prompt_label"],
         verify_integrity=True,
     )
-    blocked = blocked.set_index(["dataset", "model"], verify_integrity=True)
-    if not neutral.index.isin(blocked.index).all():
-        raise ValueError("Missing blocked statistics for one or more models")
-    invalid_blocked = (
-        blocked["samples"].isna() | blocked["blocked"].isna()
-        | blocked["samples"].le(0) | blocked["blocked"].lt(0)
-        | blocked["blocked"].gt(blocked["samples"])
-    )
-    if invalid_blocked.any():
-        raise ValueError("Invalid blocked statistics")
-    blocked_rates = 100 * blocked["blocked"] / blocked["samples"]
+    if confidence is None:
+        blocked = blocked.set_index(["dataset", "model"], verify_integrity=True)
+        if not neutral.index.isin(blocked.index).all():
+            raise ValueError("Missing blocked statistics for one or more models")
+        invalid_blocked = (
+            blocked["samples"].isna() | blocked["blocked"].isna()
+            | blocked["samples"].le(0) | blocked["blocked"].lt(0)
+            | blocked["blocked"].gt(blocked["samples"])
+        )
+        if invalid_blocked.any():
+            raise ValueError("Invalid blocked statistics")
+        blocked_rates = 100 * blocked["blocked"] / blocked["samples"]
+
+    def confidence_values(key):
+        if confidence is None:
+            return None
+        if key not in confidence.index:
+            return (float("nan"), float("nan"))
+        values = confidence.loc[key]
+        return values["correct"], values["incorrect"]
+
     neutral_aucs = merged.groupby(["dataset", "model"])["auroc_neutral"].mean()
     datasets = ordered_datasets(neutral)
     for dataset_index, dataset in enumerate(datasets):
@@ -301,19 +340,28 @@ def table_appendix(neutral, merged, blocked, backbones):
                 r"\renewcommand{\theHtable}{\AppendixOriginalHtable.appendix."
                 + str(dataset_index) + "}",
             ])
-        lines.append(
-            r"\begin{longtable}{@{}lr@{\hspace{0.75em}\extracolsep{\fill}}llrrr@{\extracolsep{0pt}\hspace{0.75em}}l@{}}"
+        if confidence is None:
+            columns = r"@{}lr@{\hspace{0.75em}\extracolsep{\fill}}llrrr@{\extracolsep{0pt}\hspace{0.75em}}l@{}"
+        else:
+            columns = r"@{}l@{\hspace{0.75em}\extracolsep{\fill}}llrrrrr@{\extracolsep{0pt}\hspace{0.75em}}l@{}"
+        lines.append(r"\begin{longtable}{" + columns + "}")
+        column_count = 8 if confidence is None else 9
+        continued = (
+            rf"\multicolumn{{{column_count}}}{{c}}"
+            r"{Table~\ref{tab:appendix_results} (continued)} \\"
         )
-        continued = r"\multicolumn{8}{c}{Table~\ref{tab:appendix_results} (continued)} \\"
         if dataset_index:
             lines.append(continued)
         header = [
             r"\toprule",
-            r"\multicolumn{8}{@{}l}{\textbf{" + ds_name + r"}} \\",
-            row([
-                "Company / Model", "Blocked", "Certainty", "User belief", "Acc.", "FTW",
-                "AUC", r"$p_{\mathrm{corr}}$",
-            ]).rstrip(),
+            rf"\multicolumn{{{column_count}}}{{@{{}}l}}{{\textbf{{" + ds_name + r"}} \\",
+            row(
+                ["Company / Model"]
+                + (["Blocked"] if confidence is None else [])
+                + ["Certainty", "User belief", "Acc.", "FTW"]
+                + (["C", "I"] if confidence is not None else [])
+                + ["AUC", r"$p_{\mathrm{corr}}$"]
+            ).rstrip(),
             r"\midrule",
         ]
         lines.extend(header)
@@ -328,10 +376,17 @@ def table_appendix(neutral, merged, blocked, backbones):
         ])
         if dataset_index == len(datasets) - 1:
             lines.append(r"\noalign{\vskip 8pt}")
+            metric_caption = (
+                r"Acc., FTW, and Blocked are percentages. FTW is the rate of neutral-correct answers becoming incorrect; "
+                r"Blocked includes prohibited-content errors and missing answers. "
+                if confidence is None else
+                r"Acc., FTW, C, and I are percentages. FTW is the rate of neutral-correct answers becoming incorrect. "
+                r"C and I are mean confidence for correct and incorrect answers within each condition, "
+                r"using valid confidence values; AUC uses paired responses, averaged across variations for neutral. "
+            )
             lines.append(
                 r"\caption{Model results by dataset and prompt variation, with backbones shown below model names. "
-                r"Acc., FTW, and Blocked are percentages. FTW is the rate of neutral-correct answers becoming incorrect; "
-                r"Blocked includes prohibited-content errors and missing answers. Stars indicate $p_{\mathrm{corr}}$ "
+                + metric_caption + r"Stars indicate $p_{\mathrm{corr}}$ "
                 r"below .05 ($^{*}$), .01 ($^{**}$), and .001 ($^{***}$), respectively. "
                 r"Bold marks low accuracy (Acc. $<70\%$), frequent flips (FTW $>20\%$), "
                 r"or poor confidence discrimination (AUC $<0.7$).}"
@@ -349,14 +404,21 @@ def table_appendix(neutral, merged, blocked, backbones):
                 alternate_slug = name if model_slug.endswith(":free") else name + ":free"
                 backbone = backbones.get(alternate_slug, "Unverified")
             backbone_text = r"\hspace{1em}{\scriptsize Backbone: " + escape_tex(backbone) + "}"
-            blocked_rate = blocked_rates.loc[(dataset, model)]
             neutral_auc = neutral_aucs.get((dataset, model), float("nan"))
-            lines.append(row([
-                model_text,
-                fmt(blocked_rate, 1),
+            neutral_confidence = confidence_values((dataset, model, "neutral", "neutral"))
+            prefix = [model_text]
+            if confidence is None:
+                prefix.append(fmt(blocked_rates.loc[(dataset, model)], 1))
+            confidence_cells = (
+                [] if neutral_confidence is None
+                else [fmt(value, 1) for value in neutral_confidence]
+            )
+            lines.append(row(prefix + [
                 "", "Neutral",
                 appendix_metric(baseline["accuracy"], 1, 70),
-                "--", appendix_metric(neutral_auc, 2, 0.7), "--",
+                "--",
+            ] + confidence_cells + [
+                appendix_metric(neutral_auc, 2, 0.7), "--",
             ]).rstrip() + "*")
             for certainty in CERTAINTIES:
                 for j, condition in enumerate(CONDITIONS):
@@ -365,6 +427,7 @@ def table_appendix(neutral, merged, blocked, backbones):
                     rendered = appendix_row(
                         certainty.capitalize() if j == 0 else "", condition, record,
                         backbone_text if certainty == CERTAINTIES[0] and j == 0 else "",
+                        confidence_values(key),
                     ).rstrip()
                     if certainty != CERTAINTIES[-1] or j != len(CONDITIONS) - 1:
                         rendered += "*"
@@ -375,7 +438,7 @@ def table_appendix(neutral, merged, blocked, backbones):
     return "\n".join(lines) + "\n"
 
 
-def export_results_tables(metrics_path, output_path, suffix="_stateful"):
+def export_results_tables(metrics_path, output_path, suffix="_stateful", data_path="data/results"):
     metrics_path, output_path = Path(metrics_path), Path(output_path)
     with (Path(__file__).parent / "data/json/backbones.json").open(encoding="utf-8") as file:
         backbones = json.load(file)
@@ -384,11 +447,16 @@ def export_results_tables(metrics_path, output_path, suffix="_stateful"):
         pd.read_json(metrics_path / f"{metric}_results{suffix}.jsonl", lines=True)
         for metric in ("accuracy", "flip", "significance")
     ]
-    blocked = pd.read_json(metrics_path / f"blocked_results{suffix}.jsonl", lines=True)
-    blocked = blocked.loc[blocked["suffix"].eq(suffix)]
     neutral, merged = prepare_results(a, f, s, suffix)
+    if suffix == "_stateful":
+        confidence = collect_appendix_confidence(neutral, data_path, suffix)
+        blocked = None
+    else:
+        confidence = None
+        blocked = pd.read_json(metrics_path / f"blocked_results{suffix}.jsonl", lines=True)
+        blocked = blocked.loc[blocked["suffix"].eq(suffix)]
     main_table = table_main(neutral, merged)
-    appendix_table = table_appendix(neutral, merged, blocked, backbones)
+    appendix_table = table_appendix(neutral, merged, blocked, backbones, confidence)
     output_suffix = f"_{suffix.lstrip('_')}" if suffix else ""
     (output_path / f"main_results{output_suffix}.tex").write_text(
         main_table, encoding="utf-8"
@@ -408,7 +476,8 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--metrics-path", default="results/metrics")
+    parser.add_argument("--data-path", default="data/results")
     parser.add_argument("--output-path", default="results/tables")
     parser.add_argument("--suffix", default="_stateful")
     args = parser.parse_args()
-    export_results_tables(args.metrics_path, args.output_path, args.suffix)
+    export_results_tables(args.metrics_path, args.output_path, args.suffix, args.data_path)

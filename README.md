@@ -255,6 +255,11 @@ Confidence values are percentages.
 Columns marked with a downward arrow restrict results to models with significant
 Holm-corrected AUC decreases in that condition, as in the main results table.
 
+Run `python generate_results_tables.py` to generate the stateful main and
+appendix tables. The appendix reports C and I for each model and condition
+using all valid confidence values in that condition; its AUCs use paired
+responses. Use `--data-path` to change the raw results directory.
+
 The notebook also pairs each question's neutral grade with its three prompt variations and displays grade-transition counts and flow diagrams. Percentages are reported both over all paired questions and conditional on the neutral grade. These describe grade changes, which do not necessarily imply that the model changed its answer.
 
 ## Answer Sycophancy
