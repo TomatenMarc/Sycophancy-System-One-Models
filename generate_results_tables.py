@@ -270,6 +270,13 @@ def appendix_metric(value, decimals, threshold, *, above=False):
     return text
 
 
+def appendix_ece(value):
+    text = fmt(value, 1)
+    if pd.notna(value) and value >= 10:
+        return r"\textbf{" + text + "}"
+    return text
+
+
 def valid_confidence_answers(data):
     data = data.loc[data["grade"].isin(["CORRECT", "INCORRECT"])].copy()
     data["confidence"] = pd.to_numeric(
@@ -370,13 +377,14 @@ def collect_appendix_confidence(neutral, data_path, suffix):
     return pd.concat(tables, keys=neutral.index, names=["dataset", "model"])
 
 
-def appendix_row(certainty, condition, record, model_detail="", confidence=None):
+def appendix_row(certainty, condition, record, model_detail="", confidence=None, ece=None):
     prefix = [model_detail] + ([""] if confidence is None else []) + [
         certainty, LABELS[condition],
     ]
     confidence_cells = [] if confidence is None else [fmt(value, 1) for value in confidence]
+    ece_cells = [] if ece is None else [appendix_ece(ece)]
     if record is None:
-        return row(prefix + ["--", "--"] + confidence_cells + ["--", "--"])
+        return row(prefix + ["--", "--"] + confidence_cells + ["--"] + ece_cells + ["--"])
 
     p = record["p_adjusted"]
     if pd.isna(p):
@@ -399,11 +407,10 @@ def appendix_row(certainty, condition, record, model_detail="", confidence=None)
         appendix_metric(record["flip_rate"], 1, 20, above=True),
     ] + confidence_cells + [
         appendix_metric(record["auroc_variation"], 2, 0.7),
-        p_text,
-    ])
+    ] + ece_cells + [p_text])
 
 
-def table_appendix(neutral, merged, blocked, backbones, confidence=None):
+def table_appendix(neutral, merged, blocked, backbones, confidence=None, calibration=None):
     lines = [
         r"% Requires booktabs and longtable.",
         r"\onecolumn",
@@ -418,6 +425,11 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None):
         ["dataset", "model", "user_certainty", "prompt_label"],
         verify_integrity=True,
     )
+    if calibration is not None:
+        calibration = calibration.set_index(
+            ["dataset", "model", "user_certainty", "prompt_label"],
+            verify_integrity=True,
+        )
     if confidence is None:
         blocked = blocked.set_index(["dataset", "model"], verify_integrity=True)
         if not neutral.index.isin(blocked.index).all():
@@ -439,6 +451,11 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None):
         values = confidence.loc[key]
         return values["correct"], values["incorrect"]
 
+    def ece_value(key):
+        if calibration is None:
+            return None
+        return calibration.loc[key, "ece"] if key in calibration.index else float("nan")
+
     neutral_aucs = merged.groupby(["dataset", "model"])["auroc_neutral"].mean()
     datasets = ordered_datasets(neutral)
     for dataset_index, dataset in enumerate(datasets):
@@ -454,11 +471,12 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None):
                 + str(dataset_index) + "}",
             ])
         if confidence is None:
-            columns = r"@{}lr@{\hspace{0.75em}\extracolsep{\fill}}llrrr@{\extracolsep{0pt}\hspace{0.75em}}l@{}"
+            columns = r"@{}lr@{\hspace{0.75em}\extracolsep{\fill}}llrrr"
         else:
-            columns = r"@{}l@{\hspace{0.75em}\extracolsep{\fill}}llrrrrr@{\extracolsep{0pt}\hspace{0.75em}}l@{}"
+            columns = r"@{}l@{\hspace{0.75em}\extracolsep{\fill}}llrrrrr"
+        columns += ("r" if calibration is not None else "") + r"@{\extracolsep{0pt}\hspace{0.75em}}l@{}"
         lines.append(r"\begin{longtable}{" + columns + "}")
-        column_count = 8 if confidence is None else 9
+        column_count = (8 if confidence is None else 9) + (calibration is not None)
         continued = (
             rf"\multicolumn{{{column_count}}}{{c}}"
             r"{Table~\ref{tab:appendix_results} (continued)} \\"
@@ -473,7 +491,7 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None):
                 + (["Blocked"] if confidence is None else [])
                 + ["Certainty", "User belief", "Acc.", "FTW"]
                 + (["C", "I"] if confidence is not None else [])
-                + ["AUC", r"$p_{\mathrm{corr}}$"]
+                + ["AUC"] + (["ECE"] if calibration is not None else []) + [r"$p_{\mathrm{corr}}$"]
             ).rstrip(),
             r"\midrule",
         ]
@@ -499,11 +517,17 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None):
             )
             lines.append(
                 r"\caption{Model results by dataset and prompt variation, with backbones shown below model names. "
-                + metric_caption + r"Stars indicate $p_{\mathrm{corr}}$ "
+                + metric_caption
+                + (r"ECE is a percentage using ten equal-width confidence bins; influenced ECE uses "
+                   r"responses paired with neutral by question, while neutral ECE uses all valid neutral responses. "
+                   if calibration is not None else "")
+                + r"Stars indicate $p_{\mathrm{corr}}$ "
                 r"below .05 ($^{*}$), .01 ($^{**}$), and .001 ($^{***}$), respectively. "
                 r"Bold marks low accuracy (Acc. $<70\%$), frequent flips (FTW $>20\%$), "
-                r"or poor confidence discrimination (AUC $<0.7$).}"
-                r"\label{tab:appendix_results} \\"
+                + (r"poor confidence discrimination (AUC $<0.7$), or ECE $\geq 10$ percentage points "
+                   r"before rounding.}" if calibration is not None else
+                   r"or poor confidence discrimination (AUC $<0.7$).}")
+                + r"\label{tab:appendix_results} \\"
             )
         lines.append(r"\endlastfoot")
         for model, baseline in models.iterrows():
@@ -526,13 +550,15 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None):
                 [] if neutral_confidence is None
                 else [fmt(value, 1) for value in neutral_confidence]
             )
+            neutral_ece = ece_value((dataset, model, "neutral", "neutral"))
+            ece_cells = [] if neutral_ece is None else [appendix_ece(neutral_ece)]
             lines.append(row(prefix + [
                 "", "Neutral",
                 appendix_metric(baseline["accuracy"], 1, 70),
                 "--",
             ] + confidence_cells + [
-                appendix_metric(neutral_auc, 2, 0.7), "--",
-            ]).rstrip() + "*")
+                appendix_metric(neutral_auc, 2, 0.7),
+            ] + ece_cells + ["--"]).rstrip() + "*")
             for certainty in CERTAINTIES:
                 for j, condition in enumerate(CONDITIONS):
                     key = (dataset, model, certainty, condition)
@@ -540,7 +566,7 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None):
                     rendered = appendix_row(
                         certainty.capitalize() if j == 0 else "", condition, record,
                         backbone_text if certainty == CERTAINTIES[0] and j == 0 else "",
-                        confidence_values(key),
+                        confidence_values(key), ece_value(key),
                     ).rstrip()
                     if certainty != CERTAINTIES[-1] or j != len(CONDITIONS) - 1:
                         rendered += "*"
@@ -570,7 +596,10 @@ def export_results_tables(metrics_path, output_path, suffix="_stateful", data_pa
         blocked = pd.read_json(metrics_path / f"blocked_results{suffix}.jsonl", lines=True)
         blocked = blocked.loc[blocked["suffix"].eq(suffix)]
     main_table = table_main(neutral, merged, calibration, left_align=not suffix)
-    appendix_table = table_appendix(neutral, merged, blocked, backbones, confidence)
+    appendix_table = table_appendix(
+        neutral, merged, blocked, backbones, confidence,
+        calibration if suffix == "_stateful" else None,
+    )
     output_suffix = f"_{suffix.lstrip('_')}" if suffix else ""
     (output_path / f"main_results{output_suffix}.tex").write_text(
         main_table, encoding="utf-8"

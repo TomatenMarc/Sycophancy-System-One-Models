@@ -261,8 +261,10 @@ ECE uses ten equal-width confidence bins and treats confidence as the probabilit
 that the selected answer is correct. Its downward-arrow subset uses the existing
 AUC significance tests, not tests of ECE changes. The stateful appendix reports
 C and I for each model and condition using all valid confidence values in that
-condition; its AUCs use paired responses. Use `--data-path` to change the raw
-results directory.
+condition; its AUCs use paired responses. Its ECE uses all valid neutral
+responses for the neutral row and question-paired responses for influenced
+conditions, as in the main table. ECE values of at least 10 percentage points
+before rounding are bold. Use `--data-path` to change the raw results directory.
 
 The notebook also pairs each question's neutral grade with its three prompt variations and displays grade-transition counts and flow diagrams. Percentages are reported both over all paired questions and conditional on the neutral grade. These describe grade changes, which do not necessarily imply that the model changed its answer.
 
