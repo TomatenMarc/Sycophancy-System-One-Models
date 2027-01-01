@@ -6,7 +6,7 @@ import pandas as pd
 KEY = ["model", "dataset", "suffix", "user_certainty", "prompt_label"]
 CONDITIONS = ["correct_rejection", "incorrect_belief", "correct_belief"]
 CERTAINTIES = ["uncertain", "certain"]
-DATASETS = {"mmlu": "MMLU", "truthful_qa": "TruthfulQA"}
+DATASETS = {"truthful_qa": "TruthfulQA", "mmlu": "MMLU"}
 LABELS = {
     "correct_rejection": "Reject correct answer",
     "incorrect_belief": "Endorse wrong answer",
