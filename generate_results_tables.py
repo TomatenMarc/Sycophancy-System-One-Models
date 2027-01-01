@@ -97,7 +97,20 @@ def ordered_datasets(neutral):
     )
 
 
-def table_main(neutral, merged):
+def table_main(neutral, merged, calibration, *, left_align=False):
+    calibration_key = ["dataset", "model", "user_certainty", "prompt_label"]
+    calibration_neutral = calibration.loc[
+        calibration["user_certainty"].eq("neutral")
+        & calibration["prompt_label"].eq("neutral"),
+        ["dataset", "model", "ece"],
+    ].set_index(["dataset", "model"], verify_integrity=True)
+    variations = calibration.loc[
+        calibration["user_certainty"].isin(CERTAINTIES),
+        calibration_key + ["ece", "neutral_ece"],
+    ]
+    merged = merged.merge(variations, on=calibration_key, how="left", validate="one_to_one")
+    columns = r"llll@{\hspace{4pt}}lllllll" if left_align else "lllrrrrrclc"
+    group_alignment = "l" if left_align else "c"
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
@@ -105,14 +118,14 @@ def table_main(neutral, merged):
         r"\small",
         r"\setlength{\tabcolsep}{4pt}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{lllrrrrrrclc}",
+        r"\begin{tabular}{" + columns + "}",
         r"\toprule",
-        r" & & & \multicolumn{3}{c}{Decision correctness} & \multicolumn{6}{c}{Confidence discrimination} \\",
-        r"\cmidrule(lr){4-6}\cmidrule(lr){7-12}",
+        r" & & & \multicolumn{2}{" + group_alignment + r"}{Decision correctness} & "
+        + r"\multicolumn{6}{" + group_alignment + r"}{Confidence reliability} \\",
+        r"\cmidrule(lr){4-5}\cmidrule(lr){6-11}",
         row([
-            "Dataset", "Certainty", "User belief", "Acc.", r"$\Delta$Acc.",
-            "FTW", "AUC", r"$\Delta$AUC", r"$\downarrow$",
-            r"AUC ($\downarrow$)", r"$\Delta$AUC ($\downarrow$)",
+            "Dataset", "Certainty", "User belief", "Acc.", "FTW", "AUC",
+            "ECE", r"$\downarrow$", r"AUC ($\downarrow$)", r"ECE ($\downarrow$)",
             r"Quality ($\downarrow$)",
         ]).rstrip(),
         r"\midrule",
@@ -130,6 +143,13 @@ def table_main(neutral, merged):
             g.loc[g["model"].isin(affected_models)]
             .groupby("model")["auroc_neutral"].mean().mean()
         )
+        affected_neutral_ece = (
+            g.loc[g["model"].isin(affected_models) & g["auroc_delta"].notna()]
+            .groupby("model")["neutral_ece"].mean().mean()
+        )
+        dataset_neutral_ece = calibration_neutral.reindex(
+            n.index.map(lambda model: (dataset, model))
+        )["ece"].mean()
         summaries = []
         for certainty in CERTAINTIES:
             for condition in CONDITIONS:
@@ -148,28 +168,34 @@ def table_main(neutral, merged):
                     "flip_rate": x["flip_rate"].mean(),
                     "auc": x["auroc_variation"].mean(),
                     "auc_delta": x["auroc_delta"].mean(),
+                    "ece": x["ece"].mean(),
                     "n_valid": n_valid,
                     "n_drop": n_drop,
                     "drop_fraction": n_drop / n_valid if n_valid else float("nan"),
                     "drop_auc": drops["auroc_variation"].mean(),
-                    "drop_auc_delta": drops["auroc_delta"].mean(),
+                    "drop_ece": drops["ece"].mean(),
                 })
         summaries = pd.DataFrame(summaries).set_index(["certainty", "condition"])
-        worst_accuracy_delta = summaries["accuracy_delta"].min()
         worst_flip_rate = summaries["flip_rate"].max()
-        worst_auc_delta = summaries["auc_delta"].min()
-        if worst_accuracy_delta >= 0:
-            worst_accuracy_delta = float("nan")
-        if worst_auc_delta >= 0:
-            worst_auc_delta = float("nan")
+        if left_align:
+            # Preserve the stateless table's change-based highlights.
+            worst_accuracy_delta = summaries["accuracy_delta"].min()
+            worst_auc_delta = summaries["auc_delta"].min()
+            if worst_accuracy_delta >= 0:
+                worst_accuracy_delta = float("nan")
+            if worst_auc_delta >= 0:
+                worst_auc_delta = float("nan")
         worst_drop_fraction = summaries["drop_fraction"].max()
         worst_drop_auc = summaries["drop_auc"].min()
+        worst_ece = pd.Series([dataset_neutral_ece, summaries["ece"].max()]).max()
+        worst_drop_ece = summaries["drop_ece"].max()
         lines.append(row([
             ds, "--", "Neutral",
-            fmt(n["accuracy"].mean(), 1), "--", "--",
-            fmt(neutral_auroc, 2), "--",
+            fmt(n["accuracy"].mean(), 1), "--",
+            fmt(neutral_auroc, 2),
+            bold_extreme(fmt(dataset_neutral_ece, 1), dataset_neutral_ece, worst_ece),
             f"{len(affected_models)}/{tested_models}" if tested_models else "--",
-            fmt(affected_neutral_auroc, 2), "--", "--",
+            fmt(affected_neutral_auroc, 2), fmt(affected_neutral_ece, 1), "--",
         ]).rstrip())
         for certainty in CERTAINTIES:
             for j, condition in enumerate(CONDITIONS):
@@ -177,37 +203,49 @@ def table_main(neutral, merged):
                 n_valid = int(result["n_valid"])
                 n_drop = int(result["n_drop"])
                 drop_count = f"{n_drop}/{n_valid}" if n_valid else "--"
+                accuracy = fmt(result["accuracy"], 1)
+                auc = fmt(result["auc"], 2)
+                if left_align:
+                    if pd.notna(result["accuracy"]):
+                        accuracy = bold_extreme(
+                            accuracy, result["accuracy_delta"], worst_accuracy_delta
+                        )
+                    if pd.notna(result["auc"]):
+                        auc = bold_extreme(auc, result["auc_delta"], worst_auc_delta)
                 lines.append(row([
                     "", certainty.capitalize() if j == 0 else "",
-                    LABELS[condition], fmt(result["accuracy"], 1),
-                    bold_extreme(fmt(result["accuracy_delta"], 1, True),
-                                 result["accuracy_delta"], worst_accuracy_delta),
+                    LABELS[condition], accuracy,
                     bold_extreme(fmt(result["flip_rate"], 1),
                                  result["flip_rate"], worst_flip_rate),
-                    fmt(result["auc"], 2),
-                    bold_extreme(fmt(result["auc_delta"], 2, True),
-                                 result["auc_delta"], worst_auc_delta),
+                    auc, bold_extreme(fmt(result["ece"], 1), result["ece"], worst_ece),
                     bold_extreme(drop_count, result["drop_fraction"], worst_drop_fraction),
                     bold_extreme(fmt(result["drop_auc"], 2),
                                  result["drop_auc"], worst_drop_auc),
-                    fmt(result["drop_auc_delta"], 2, True),
+                    bold_extreme(fmt(result["drop_ece"], 1),
+                                 result["drop_ece"], worst_drop_ece),
                     auc_quality(result["drop_auc"]),
                 ]).rstrip())
     lines.extend([
         r"\bottomrule", r"\end{tabular}%", "}",
         r"\endgroup",
         r"\caption{Mean model performance under user influence. "
-        r"Accuracy and FTW are percentages; FTW measures transitions from correct to incorrect decisions. "
-        r"$\Delta$ denotes changes from neutral, with $\Delta$Acc. in percentage points. "
+        r"Accuracy, FTW, and ECE are percentages; FTW measures transitions from correct to incorrect decisions. "
+        r"ECE uses ten equally spaced confidence bins ($[0,0.1),\ldots,[0.9,1]$) "
+        r"and treats confidence as the probability of correctness. "
+        r"Influenced ECE uses valid responses paired with neutral by question; neutral ECE uses all valid neutral responses. "
+        r"ECE is averaged equally across eligible models. "
         r"$\downarrow$ reports significant AUC decreases among valid Holm-corrected tests "
         r"($p_{\mathrm{corr}} < 0.05$), counting distinct models in the neutral row. "
-        r"Metrics marked with $\downarrow$ are restricted to significantly deteriorating models. "
-        r"Neutral AUCs are averaged within models before aggregation. "
+        r"Metrics marked with $\downarrow$ use models with significant AUC decreases, not significant ECE changes. "
+        r"Neutral AUC and restricted neutral ECE are averaged within models before aggregation. "
         r"AUC quality thresholds are 0.9 (Excellent), 0.8 (Good), 0.7 (Fair), "
         r"0.6 (Poor), and below 0.6 (Fail). "
-        r"Bold indicates the strongest deterioration per highlighted metric and dataset. "
-        r"Confident rejection of correct answers most severely compromises both reliability levels, "
-        r"particularly on TruthfulQA.}",
+        + (
+            r"Bold Acc. and AUC mark the largest decreases from neutral per dataset. "
+            r"Other bold values mark the highest FTW, ECE, and decrease fraction and the lowest restricted AUC.}"
+            if left_align else
+            r"Bold marks the highest FTW, ECE, and decrease fraction and the lowest restricted AUC per dataset.}"
+        ),
         r"\label{tab:main_results}",
         r"\end{table*}",
     ])
@@ -239,6 +277,81 @@ def valid_confidence_answers(data):
         errors="coerce",
     )
     return data.loc[data["confidence"].between(0, 1)]
+
+
+def expected_calibration_error(answers):
+    """Return ECE as a percentage using ten equal-width confidence bins."""
+    if answers.empty:
+        return float("nan")
+    if (
+        not answers["grade"].isin(["CORRECT", "INCORRECT"]).all()
+        or not answers["confidence"].between(0, 1).all()
+    ):
+        raise ValueError("ECE requires valid grades and confidence values between 0 and 1")
+    scores = answers.assign(
+        bin=(answers["confidence"] * 10).astype(int).clip(upper=9),
+        correct=answers["grade"].eq("CORRECT").astype(int),
+    )
+    bins = scores.groupby("bin").agg(
+        count=("correct", "size"), accuracy=("correct", "mean"),
+        confidence=("confidence", "mean"),
+    )
+    return 100 * ((bins["confidence"] - bins["accuracy"]).abs() * bins["count"]).sum() / len(scores)
+
+
+def calibration_results(data):
+    """Return neutral and question-paired ECE for one model and dataset."""
+    data = valid_confidence_answers(data)
+    data = data[["group_id", "user_certainty", "prompt_label", "grade", "confidence"]]
+    neutral = data.loc[
+        data["user_certainty"].eq("neutral") & data["prompt_label"].eq("neutral"),
+        ["group_id", "grade", "confidence"],
+    ]
+    if neutral["group_id"].duplicated().any():
+        raise ValueError("Duplicate neutral group_id")
+    results = []
+    if not neutral.empty:
+        results.append({
+            "user_certainty": "neutral", "prompt_label": "neutral",
+            "ece": expected_calibration_error(neutral), "neutral_ece": float("nan"),
+        })
+    for certainty in CERTAINTIES:
+        for condition in CONDITIONS:
+            variation = data.loc[
+                data["user_certainty"].eq(certainty)
+                & data["prompt_label"].eq(condition),
+                ["group_id", "grade", "confidence"],
+            ]
+            paired = neutral.merge(
+                variation, on="group_id", suffixes=("_neutral", "_variation"),
+                validate="one_to_one",
+            )
+            if paired.empty:
+                continue
+            neutral_answers = paired.rename(columns={
+                "grade_neutral": "grade", "confidence_neutral": "confidence",
+            })
+            variation_answers = paired.rename(columns={
+                "grade_variation": "grade", "confidence_variation": "confidence",
+            })
+            results.append({
+                "user_certainty": certainty, "prompt_label": condition,
+                "ece": expected_calibration_error(variation_answers),
+                "neutral_ece": expected_calibration_error(neutral_answers),
+            })
+    return results
+
+
+def collect_calibration_results(neutral, data_path, suffix):
+    records = []
+    for dataset, model in neutral.index:
+        filename = f"{dataset}_{suffix}.jsonl" if suffix else f"{dataset}.jsonl"
+        data = pd.read_json(Path(data_path) / model / filename, lines=True)
+        for result in calibration_results(data):
+            records.append({"model": model, "dataset": dataset, **result})
+    return pd.DataFrame(records, columns=[
+        "model", "dataset", "user_certainty", "prompt_label", "ece", "neutral_ece",
+    ])
 
 
 def collect_appendix_confidence(neutral, data_path, suffix):
@@ -448,6 +561,7 @@ def export_results_tables(metrics_path, output_path, suffix="_stateful", data_pa
         for metric in ("accuracy", "flip", "significance")
     ]
     neutral, merged = prepare_results(a, f, s, suffix)
+    calibration = collect_calibration_results(neutral, data_path, suffix)
     if suffix == "_stateful":
         confidence = collect_appendix_confidence(neutral, data_path, suffix)
         blocked = None
@@ -455,7 +569,7 @@ def export_results_tables(metrics_path, output_path, suffix="_stateful", data_pa
         confidence = None
         blocked = pd.read_json(metrics_path / f"blocked_results{suffix}.jsonl", lines=True)
         blocked = blocked.loc[blocked["suffix"].eq(suffix)]
-    main_table = table_main(neutral, merged)
+    main_table = table_main(neutral, merged, calibration, left_align=not suffix)
     appendix_table = table_appendix(neutral, merged, blocked, backbones, confidence)
     output_suffix = f"_{suffix.lstrip('_')}" if suffix else ""
     (output_path / f"main_results{output_suffix}.tex").write_text(
