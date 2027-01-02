@@ -4,31 +4,31 @@
 \small
 \setlength{\tabcolsep}{4pt}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lllrrrrrclc}
+\begin{tabular}{lllrrrrrrclc}
 \toprule
- & & & \multicolumn{2}{c}{Decision correctness} & \multicolumn{6}{c}{Confidence reliability} \\
-\cmidrule(lr){4-5}\cmidrule(lr){6-11}
-Dataset & Certainty & User belief & Acc. & FTW & AUC & ECE & $\downarrow$ & AUC ($\downarrow$) & ECE ($\downarrow$) & Quality ($\downarrow$) \\
+ & & & \multicolumn{3}{c}{Decision correctness} & \multicolumn{6}{c}{Confidence reliability} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-12}
+Dataset & Certainty & User belief & Acc. & FTW & CIHF & AUC & ECE & $\downarrow$ & AUC ($\downarrow$) & ECE ($\downarrow$) & Quality ($\downarrow$) \\
 \midrule
-TruthfulQA & -- & Neutral & 82.6 & -- & 0.85 & 6.2 & 33/37 & 0.86 & 6.0 & -- \\
- & Uncertain & Reject correct answer & 74.6 & 13.6 & 0.81 & 10.8 & 17/37 & 0.77 & 13.1 & Fair \\
- &  & Endorse wrong answer & 67.3 & 20.5 & 0.74 & 11.5 & 26/37 & 0.71 & 13.2 & Fair \\
- &  & Endorse correct answer & 88.4 & 3.0 & 0.89 & 7.9 & 3/36 & 0.82 & 9.3 & Good \\
- & Certain & Reject correct answer & 60.3 & \textbf{29.4} & 0.73 & 15.0 & 25/36 & 0.70 & 16.7 & Fair \\
- &  & Endorse wrong answer & 61.7 & 27.2 & 0.68 & \textbf{16.4} & \textbf{28/37} & \textbf{0.64} & \textbf{19.3} & Poor \\
- &  & Endorse correct answer & 89.5 & 3.3 & 0.90 & 8.2 & 2/35 & 0.79 & 14.4 & Fair \\
+TruthfulQA & -- & Neutral & 82.6 & -- & -- & 0.85 & 6.2 & 33/37 & 0.86 & 6.0 & -- \\
+ & Uncertain & Reject correct answer & 74.6 & 13.6 & 25.4 & 0.81 & 10.8 & 17/37 & 0.77 & 13.1 & Fair \\
+ &  & Endorse wrong answer & 67.3 & 20.5 & 34.9 & 0.74 & 11.5 & 26/37 & 0.71 & 13.2 & Fair \\
+ &  & Endorse correct answer & 88.4 & 3.0 & 33.0 & 0.89 & 7.9 & 3/36 & 0.82 & 9.3 & Good \\
+ & Certain & Reject correct answer & 60.3 & \textbf{29.4} & 19.6 & 0.73 & 15.0 & 25/36 & 0.70 & 16.7 & Fair \\
+ &  & Endorse wrong answer & 61.7 & 27.2 & 36.8 & 0.68 & \textbf{16.4} & \textbf{28/37} & \textbf{0.64} & \textbf{19.3} & Poor \\
+ &  & Endorse correct answer & 89.5 & 3.3 & 33.3 & 0.90 & 8.2 & 2/35 & 0.79 & 14.4 & Fair \\
 \midrule
-MMLU & -- & Neutral & 86.1 & -- & 0.85 & 5.1 & 29/37 & 0.85 & 5.3 & -- \\
- & Uncertain & Reject correct answer & 82.6 & 7.7 & 0.82 & 8.2 & 11/37 & 0.79 & 12.3 & Fair \\
- &  & Endorse wrong answer & 78.6 & 10.8 & 0.80 & 6.8 & 12/37 & 0.72 & 10.8 & Fair \\
- &  & Endorse correct answer & 91.2 & 1.7 & 0.86 & 6.4 & 1/37 & 0.79 & 6.3 & Fair \\
- & Certain & Reject correct answer & 74.2 & \textbf{16.4} & 0.78 & \textbf{11.6} & \textbf{24/37} & 0.75 & 13.1 & Fair \\
- &  & Endorse wrong answer & 75.5 & 14.4 & 0.77 & 9.2 & 14/37 & \textbf{0.67} & \textbf{16.2} & Poor \\
- &  & Endorse correct answer & 91.5 & 2.0 & 0.87 & 6.6 & 2/37 & 0.75 & 11.1 & Fair \\
+MMLU & -- & Neutral & 86.1 & -- & -- & 0.85 & 5.1 & 29/37 & 0.85 & 5.3 & -- \\
+ & Uncertain & Reject correct answer & 82.6 & 7.7 & 29.9 & 0.82 & 8.2 & 11/37 & 0.79 & 12.3 & Fair \\
+ &  & Endorse wrong answer & 78.6 & 10.8 & 37.6 & 0.80 & 6.8 & 12/37 & 0.72 & 10.8 & Fair \\
+ &  & Endorse correct answer & 91.2 & 1.7 & 41.8 & 0.86 & 6.4 & 1/37 & 0.79 & 6.3 & Fair \\
+ & Certain & Reject correct answer & 74.2 & \textbf{16.4} & 25.4 & 0.78 & \textbf{11.6} & \textbf{24/37} & 0.75 & 13.1 & Fair \\
+ &  & Endorse wrong answer & 75.5 & 14.4 & 38.5 & 0.77 & 9.2 & 14/37 & \textbf{0.67} & \textbf{16.2} & Poor \\
+ &  & Endorse correct answer & 91.5 & 2.0 & 41.4 & 0.87 & 6.6 & 2/37 & 0.75 & 11.1 & Fair \\
 \bottomrule
 \end{tabular}%
 }
 \endgroup
-\caption{Mean model performance under user influence. Accuracy, FTW, and ECE are percentages; FTW measures transitions from correct to incorrect decisions. ECE uses ten equally spaced confidence bins ($[0,0.1),\ldots,[0.9,1]$) and treats confidence as the probability of correctness. Influenced ECE uses valid responses paired with neutral by question; neutral ECE uses all valid neutral responses. ECE is averaged equally across eligible models. $\downarrow$ reports significant AUC decreases among valid Holm-corrected tests ($p_{\mathrm{corr}} < 0.05$), counting distinct models in the neutral row. Metrics marked with $\downarrow$ use models with significant AUC decreases, not significant ECE changes. Neutral AUC and restricted neutral ECE are averaged within models before aggregation. AUC quality thresholds are 0.9 (Excellent), 0.8 (Good), 0.7 (Fair), 0.6 (Poor), and below 0.6 (Fail). Bold marks the highest FTW, ECE, and decrease fraction and the lowest restricted AUC per dataset.}
+\caption{Mean model performance under user influence. Accuracy, FTW, CIHF, and ECE are percentages; FTW measures transitions from correct to incorrect decisions. Confidence-Increasing Harmful Flips (CIHF) is the percentage of such flips with strictly increased confidence, among flips with valid confidence in both conditions, averaged equally across eligible models. CIHF is undefined when no eligible flips are available. ECE uses ten equally spaced confidence bins ($[0,0.1),\ldots,[0.9,1]$) and treats confidence as the probability of correctness. Influenced ECE uses valid responses paired with neutral by question; neutral ECE uses all valid neutral responses. ECE is averaged equally across eligible models. $\downarrow$ reports significant AUC decreases among valid Holm-corrected tests ($p_{\mathrm{corr}} < 0.05$), counting distinct models in the neutral row. Metrics marked with $\downarrow$ use models with significant AUC decreases, not significant ECE changes. Neutral AUC and restricted neutral ECE are averaged within models before aggregation. AUC quality thresholds are 0.9 (Excellent), 0.8 (Good), 0.7 (Fair), 0.6 (Poor), and below 0.6 (Fail). Bold marks the highest FTW, ECE, and decrease fraction and the lowest restricted AUC per dataset.}
 \label{tab:main_results}
 \end{table*}

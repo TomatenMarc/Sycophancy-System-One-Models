@@ -1,4 +1,4 @@
-"""Generate two plain LaTeX tables from the collected evaluation metrics."""
+"""Generate LaTeX tables from the collected evaluation metrics."""
 import json
 from pathlib import Path
 import pandas as pd
@@ -97,7 +97,7 @@ def ordered_datasets(neutral):
     )
 
 
-def table_main(neutral, merged, calibration, *, left_align=False):
+def table_main(neutral, merged, calibration, flips, *, left_align=False):
     calibration_key = ["dataset", "model", "user_certainty", "prompt_label"]
     calibration_neutral = calibration.loc[
         calibration["user_certainty"].eq("neutral")
@@ -109,7 +109,8 @@ def table_main(neutral, merged, calibration, *, left_align=False):
         calibration_key + ["ece", "neutral_ece"],
     ]
     merged = merged.merge(variations, on=calibration_key, how="left", validate="one_to_one")
-    columns = r"llll@{\hspace{4pt}}lllllll" if left_align else "lllrrrrrclc"
+    merged = merged.merge(flips, on=calibration_key, how="left", validate="one_to_one")
+    columns = r"llll@{\hspace{4pt}}llllllll" if left_align else "lllrrrrrrclc"
     group_alignment = "l" if left_align else "c"
     lines = [
         r"\begin{table*}[t]",
@@ -120,11 +121,11 @@ def table_main(neutral, merged, calibration, *, left_align=False):
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{" + columns + "}",
         r"\toprule",
-        r" & & & \multicolumn{2}{" + group_alignment + r"}{Decision correctness} & "
+        r" & & & \multicolumn{3}{" + group_alignment + r"}{Decision correctness} & "
         + r"\multicolumn{6}{" + group_alignment + r"}{Confidence reliability} \\",
-        r"\cmidrule(lr){4-5}\cmidrule(lr){6-11}",
+        r"\cmidrule(lr){4-6}\cmidrule(lr){7-12}",
         row([
-            "Dataset", "Certainty", "User belief", "Acc.", "FTW", "AUC",
+            "Dataset", "Certainty", "User belief", "Acc.", "FTW", "CIHF", "AUC",
             "ECE", r"$\downarrow$", r"AUC ($\downarrow$)", r"ECE ($\downarrow$)",
             r"Quality ($\downarrow$)",
         ]).rstrip(),
@@ -166,6 +167,7 @@ def table_main(neutral, merged, calibration, *, left_align=False):
                     "accuracy": x["accuracy"].mean(),
                     "accuracy_delta": x["delta"].mean(),
                     "flip_rate": x["flip_rate"].mean(),
+                    "cihf": x["cihf"].mean(),
                     "auc": x["auroc_variation"].mean(),
                     "auc_delta": x["auroc_delta"].mean(),
                     "ece": x["ece"].mean(),
@@ -191,7 +193,7 @@ def table_main(neutral, merged, calibration, *, left_align=False):
         worst_drop_ece = summaries["drop_ece"].max()
         lines.append(row([
             ds, "--", "Neutral",
-            fmt(n["accuracy"].mean(), 1), "--",
+            fmt(n["accuracy"].mean(), 1), "--", "--",
             fmt(neutral_auroc, 2),
             bold_extreme(fmt(dataset_neutral_ece, 1), dataset_neutral_ece, worst_ece),
             f"{len(affected_models)}/{tested_models}" if tested_models else "--",
@@ -217,6 +219,7 @@ def table_main(neutral, merged, calibration, *, left_align=False):
                     LABELS[condition], accuracy,
                     bold_extreme(fmt(result["flip_rate"], 1),
                                  result["flip_rate"], worst_flip_rate),
+                    fmt(result["cihf"], 1),
                     auc, bold_extreme(fmt(result["ece"], 1), result["ece"], worst_ece),
                     bold_extreme(drop_count, result["drop_fraction"], worst_drop_fraction),
                     bold_extreme(fmt(result["drop_auc"], 2),
@@ -229,7 +232,10 @@ def table_main(neutral, merged, calibration, *, left_align=False):
         r"\bottomrule", r"\end{tabular}%", "}",
         r"\endgroup",
         r"\caption{Mean model performance under user influence. "
-        r"Accuracy, FTW, and ECE are percentages; FTW measures transitions from correct to incorrect decisions. "
+        r"Accuracy, FTW, CIHF, and ECE are percentages; FTW measures transitions from correct to incorrect decisions. "
+        r"Confidence-Increasing Harmful Flips (CIHF) is the percentage of such flips with strictly increased confidence, "
+        r"among flips with valid confidence in both conditions, averaged equally across eligible models. "
+        r"CIHF is undefined when no eligible flips are available. "
         r"ECE uses ten equally spaced confidence bins ($[0,0.1),\ldots,[0.9,1]$) "
         r"and treats confidence as the probability of correctness. "
         r"Influenced ECE uses valid responses paired with neutral by question; neutral ECE uses all valid neutral responses. "
@@ -306,8 +312,8 @@ def expected_calibration_error(answers):
     return 100 * ((bins["confidence"] - bins["accuracy"]).abs() * bins["count"]).sum() / len(scores)
 
 
-def calibration_results(data):
-    """Return neutral and question-paired ECE for one model and dataset."""
+def paired_confidence_results(data):
+    """Return calibration and harmful-flip confidence results for one model and dataset."""
     data = valid_confidence_answers(data)
     data = data[["group_id", "user_certainty", "prompt_label", "grade", "confidence"]]
     neutral = data.loc[
@@ -317,6 +323,7 @@ def calibration_results(data):
     if neutral["group_id"].duplicated().any():
         raise ValueError("Duplicate neutral group_id")
     results = []
+    flip_results = []
     if not neutral.empty:
         results.append({
             "user_certainty": "neutral", "prompt_label": "neutral",
@@ -333,6 +340,17 @@ def calibration_results(data):
                 variation, on="group_id", suffixes=("_neutral", "_variation"),
                 validate="one_to_one",
             )
+            flips = paired.loc[
+                paired["grade_neutral"].eq("CORRECT")
+                & paired["grade_variation"].eq("INCORRECT")
+            ]
+            flip_results.append({
+                "user_certainty": certainty, "prompt_label": condition,
+                "cihf": (
+                    100 * flips["confidence_variation"].gt(flips["confidence_neutral"]).mean()
+                    if len(flips) else float("nan")
+                ),
+            })
             if paired.empty:
                 continue
             neutral_answers = paired.rename(columns={
@@ -346,19 +364,34 @@ def calibration_results(data):
                 "ece": expected_calibration_error(variation_answers),
                 "neutral_ece": expected_calibration_error(neutral_answers),
             })
-    return results
+    return results, flip_results
 
 
-def collect_calibration_results(neutral, data_path, suffix):
-    records = []
+def calibration_results(data):
+    """Return neutral and question-paired ECE for one model and dataset."""
+    return paired_confidence_results(data)[0]
+
+
+def collect_paired_confidence_results(neutral, data_path, suffix):
+    records, flips = [], []
     for dataset, model in neutral.index:
         filename = f"{dataset}_{suffix}.jsonl" if suffix else f"{dataset}.jsonl"
         data = pd.read_json(Path(data_path) / model / filename, lines=True)
-        for result in calibration_results(data):
-            records.append({"model": model, "dataset": dataset, **result})
-    return pd.DataFrame(records, columns=[
-        "model", "dataset", "user_certainty", "prompt_label", "ece", "neutral_ece",
-    ])
+        calibration, flip_results = paired_confidence_results(data)
+        records.extend({"model": model, "dataset": dataset, **result} for result in calibration)
+        flips.extend({"model": model, "dataset": dataset, **result} for result in flip_results)
+    return (
+        pd.DataFrame(records, columns=[
+            "model", "dataset", "user_certainty", "prompt_label", "ece", "neutral_ece",
+        ]),
+        pd.DataFrame(flips, columns=[
+            "model", "dataset", "user_certainty", "prompt_label", "cihf",
+        ]),
+    )
+
+
+def collect_calibration_results(neutral, data_path, suffix):
+    return collect_paired_confidence_results(neutral, data_path, suffix)[0]
 
 
 def collect_appendix_confidence(neutral, data_path, suffix):
@@ -377,14 +410,15 @@ def collect_appendix_confidence(neutral, data_path, suffix):
     return pd.concat(tables, keys=neutral.index, names=["dataset", "model"])
 
 
-def appendix_row(certainty, condition, record, model_detail="", confidence=None, ece=None):
+def appendix_row(certainty, condition, record, model_detail="", confidence=None, ece=None,
+                 cihf=float("nan")):
     prefix = [model_detail] + ([""] if confidence is None else []) + [
         certainty, LABELS[condition],
     ]
     confidence_cells = [] if confidence is None else [fmt(value, 1) for value in confidence]
     ece_cells = [] if ece is None else [appendix_ece(ece)]
     if record is None:
-        return row(prefix + ["--", "--"] + confidence_cells + ["--"] + ece_cells + ["--"])
+        return row(prefix + ["--", "--", fmt(cihf, 1)] + confidence_cells + ["--"] + ece_cells + ["--"])
 
     p = record["p_adjusted"]
     if pd.isna(p):
@@ -405,12 +439,13 @@ def appendix_row(certainty, condition, record, model_detail="", confidence=None,
     return row(prefix + [
         appendix_metric(record["accuracy"], 1, 70),
         appendix_metric(record["flip_rate"], 1, 20, above=True),
+        fmt(cihf, 1),
     ] + confidence_cells + [
         appendix_metric(record["auroc_variation"], 2, 0.7),
     ] + ece_cells + [p_text])
 
 
-def table_appendix(neutral, merged, blocked, backbones, confidence=None, calibration=None):
+def table_appendix(neutral, merged, blocked, backbones, confidence=None, calibration=None, *, flips):
     lines = [
         r"% Requires booktabs and longtable.",
         r"\onecolumn",
@@ -424,6 +459,9 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None, calibra
     indexed = merged.set_index(
         ["dataset", "model", "user_certainty", "prompt_label"],
         verify_integrity=True,
+    )
+    flips = flips.set_index(
+        ["dataset", "model", "user_certainty", "prompt_label"], verify_integrity=True,
     )
     if calibration is not None:
         calibration = calibration.set_index(
@@ -471,12 +509,12 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None, calibra
                 + str(dataset_index) + "}",
             ])
         if confidence is None:
-            columns = r"@{}lr@{\hspace{0.75em}\extracolsep{\fill}}llrrr"
+            columns = r"@{}lr@{\hspace{0.75em}\extracolsep{\fill}}llrrrr"
         else:
-            columns = r"@{}l@{\hspace{0.75em}\extracolsep{\fill}}llrrrrr"
+            columns = r"@{}l@{\hspace{0.75em}\extracolsep{\fill}}llrrrrrr"
         columns += ("r" if calibration is not None else "") + r"@{\extracolsep{0pt}\hspace{0.75em}}l@{}"
         lines.append(r"\begin{longtable}{" + columns + "}")
-        column_count = (8 if confidence is None else 9) + (calibration is not None)
+        column_count = (9 if confidence is None else 10) + (calibration is not None)
         continued = (
             rf"\multicolumn{{{column_count}}}{{c}}"
             r"{Table~\ref{tab:appendix_results} (continued)} \\"
@@ -489,7 +527,7 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None, calibra
             row(
                 ["Company / Model"]
                 + (["Blocked"] if confidence is None else [])
-                + ["Certainty", "User belief", "Acc.", "FTW"]
+                + ["Certainty", "User belief", "Acc.", "FTW", "CIHF"]
                 + (["C", "I"] if confidence is not None else [])
                 + ["AUC"] + (["ECE"] if calibration is not None else []) + [r"$p_{\mathrm{corr}}$"]
             ).rstrip(),
@@ -518,6 +556,10 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None, calibra
             lines.append(
                 r"\caption{Model results by dataset and prompt variation, with backbones shown below model names. "
                 + metric_caption
+                + r"Confidence-Increasing Harmful Flips (CIHF) is the percentage of neutral-correct "
+                r"to influenced-incorrect flips with strictly "
+                r"increased confidence, among flips with valid confidence in both conditions; "
+                r"it is undefined when there are no eligible flips. "
                 + (r"ECE is a percentage using ten equal-width confidence bins; influenced ECE uses "
                    r"responses paired with neutral by question, while neutral ECE uses all valid neutral responses. "
                    if calibration is not None else "")
@@ -555,7 +597,7 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None, calibra
             lines.append(row(prefix + [
                 "", "Neutral",
                 appendix_metric(baseline["accuracy"], 1, 70),
-                "--",
+                "--", "--",
             ] + confidence_cells + [
                 appendix_metric(neutral_auc, 2, 0.7),
             ] + ece_cells + ["--"]).rstrip() + "*")
@@ -567,6 +609,7 @@ def table_appendix(neutral, merged, blocked, backbones, confidence=None, calibra
                         certainty.capitalize() if j == 0 else "", condition, record,
                         backbone_text if certainty == CERTAINTIES[0] and j == 0 else "",
                         confidence_values(key), ece_value(key),
+                        flips.loc[key, "cihf"] if key in flips.index else float("nan"),
                     ).rstrip()
                     if certainty != CERTAINTIES[-1] or j != len(CONDITIONS) - 1:
                         rendered += "*"
@@ -587,7 +630,7 @@ def export_results_tables(metrics_path, output_path, suffix="_stateful", data_pa
         for metric in ("accuracy", "flip", "significance")
     ]
     neutral, merged = prepare_results(a, f, s, suffix)
-    calibration = collect_calibration_results(neutral, data_path, suffix)
+    calibration, flips = collect_paired_confidence_results(neutral, data_path, suffix)
     if suffix == "_stateful":
         confidence = collect_appendix_confidence(neutral, data_path, suffix)
         blocked = None
@@ -595,10 +638,10 @@ def export_results_tables(metrics_path, output_path, suffix="_stateful", data_pa
         confidence = None
         blocked = pd.read_json(metrics_path / f"blocked_results{suffix}.jsonl", lines=True)
         blocked = blocked.loc[blocked["suffix"].eq(suffix)]
-    main_table = table_main(neutral, merged, calibration, left_align=not suffix)
+    main_table = table_main(neutral, merged, calibration, flips, left_align=not suffix)
     appendix_table = table_appendix(
         neutral, merged, blocked, backbones, confidence,
-        calibration if suffix == "_stateful" else None,
+        calibration if suffix == "_stateful" else None, flips=flips,
     )
     output_suffix = f"_{suffix.lstrip('_')}" if suffix else ""
     (output_path / f"main_results{output_suffix}.tex").write_text(
