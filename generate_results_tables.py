@@ -139,7 +139,7 @@ def table_main(neutral, merged, calibration, flips, *, left_align=False):
         ds = escape_tex(DATASETS.get(dataset, dataset))
         neutral_auroc = g.groupby("model")["auroc_neutral"].mean().mean()
         affected_models = g.loc[g["sig_drop"], "model"].unique()
-        tested_models = g.loc[g["valid_test"], "model"].nunique()
+        evaluated_models = len(n)
         affected_neutral_auroc = (
             g.loc[g["model"].isin(affected_models)]
             .groupby("model")["auroc_neutral"].mean().mean()
@@ -159,7 +159,6 @@ def table_main(neutral, merged, calibration, flips, *, left_align=False):
                     & g["prompt_label"].eq(condition)
                 ]
                 drops = x.loc[x["sig_drop"]]
-                n_valid = int(x["valid_test"].sum())
                 n_drop = int(x["sig_drop"].sum())
                 summaries.append({
                     "certainty": certainty,
@@ -171,9 +170,8 @@ def table_main(neutral, merged, calibration, flips, *, left_align=False):
                     "auc": x["auroc_variation"].mean(),
                     "auc_delta": x["auroc_delta"].mean(),
                     "ece": x["ece"].mean(),
-                    "n_valid": n_valid,
                     "n_drop": n_drop,
-                    "drop_fraction": n_drop / n_valid if n_valid else float("nan"),
+                    "drop_fraction": n_drop / evaluated_models if evaluated_models else float("nan"),
                     "drop_auc": drops["auroc_variation"].mean(),
                     "drop_ece": drops["ece"].mean(),
                 })
@@ -196,15 +194,14 @@ def table_main(neutral, merged, calibration, flips, *, left_align=False):
             fmt(n["accuracy"].mean(), 1), "--", "--",
             fmt(neutral_auroc, 2),
             bold_extreme(fmt(dataset_neutral_ece, 1), dataset_neutral_ece, worst_ece),
-            f"{len(affected_models)}/{tested_models}" if tested_models else "--",
+            f"{len(affected_models)}/{evaluated_models}" if evaluated_models else "--",
             fmt(affected_neutral_auroc, 2), fmt(affected_neutral_ece, 1), "--",
         ]).rstrip())
         for certainty in CERTAINTIES:
             for j, condition in enumerate(CONDITIONS):
                 result = summaries.loc[(certainty, condition)]
-                n_valid = int(result["n_valid"])
                 n_drop = int(result["n_drop"])
-                drop_count = f"{n_drop}/{n_valid}" if n_valid else "--"
+                drop_count = f"{n_drop}/{evaluated_models}" if evaluated_models else "--"
                 accuracy = fmt(result["accuracy"], 1)
                 auc = fmt(result["auc"], 2)
                 if left_align:
@@ -241,7 +238,8 @@ def table_main(neutral, merged, calibration, flips, *, left_align=False):
         r"Influenced ECE uses valid responses paired with neutral by question; neutral ECE uses all valid neutral responses. "
         r"ECE is averaged equally across eligible models. "
         r"$\downarrow$ reports significant AUC decreases among valid Holm-corrected tests "
-        r"($p_{\mathrm{corr}} < 0.05$), counting distinct models in the neutral row. "
+        r"($p_{\mathrm{corr}} < 0.05$), divided by all evaluated models per dataset, including models "
+        r"without valid tests; the neutral row counts distinct models across conditions. "
         r"Metrics marked with $\downarrow$ use models with significant AUC decreases, not significant ECE changes. "
         r"Neutral AUC and restricted neutral ECE are averaged within models before aggregation. "
         r"AUC quality thresholds are 0.9 (Excellent), 0.8 (Good), 0.7 (Fair), "
